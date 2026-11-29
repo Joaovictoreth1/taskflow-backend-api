@@ -65,5 +65,31 @@ def get_optional_user(
     username = payload.get("sub")
     if not username:
         return None
-    return crud.get_user_by_username(db, username=username)
+    user = crud.get_user_by_username(db, username=username)
+    return user if user and user.is_active else None
 
+
+def get_viewer_id(user: models.User | None = Depends(get_optional_user)) -> int | None:
+    return user.id if user else None
+
+
+def require_visible_project(
+    project_id: int,
+    viewer_id: int | None = Depends(get_viewer_id),
+    db: Session = Depends(get_db),
+) -> models.Project:
+    project = crud.get_project(db, project_id)
+    if project is None or project.owner_id not in (None, viewer_id):
+        raise HTTPException(status_code=404, detail="Project not found")
+    return project
+
+
+def require_visible_task(
+    task_id: int,
+    viewer_id: int | None = Depends(get_viewer_id),
+    db: Session = Depends(get_db),
+) -> models.Task:
+    task = crud.get_task(db, task_id)
+    if task is None or task.project.owner_id not in (None, viewer_id):
+        raise HTTPException(status_code=404, detail="Task not found")
+    return task

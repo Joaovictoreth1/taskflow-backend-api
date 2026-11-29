@@ -174,27 +174,27 @@ def get_project(db: Session, project_id: int) -> models.Project | None:
     return db.query(models.Project).filter(models.Project.id == project_id).first()
 
 
+def project_visible_to(viewer_id: int | None):
+    return or_(models.Project.owner_id.is_(None), models.Project.owner_id == viewer_id)
+
+
 def get_projects(
     db: Session,
     skip: int = 0,
     limit: int = 100,
     search: Optional[str] = None,
-    owner_id: Optional[int] = None,
+    viewer_id: int | None = None,
 ) -> list[models.Project]:
-    query = db.query(models.Project)
-    if owner_id is not None:
-        query = query.filter(models.Project.owner_id == owner_id)
+    query = db.query(models.Project).filter(project_visible_to(viewer_id))
     if search:
         query = query.filter(models.Project.name.ilike(f"%{search}%"))
     return query.offset(skip).limit(limit).all()
 
 
 def count_projects(
-    db: Session, search: Optional[str] = None, owner_id: Optional[int] = None
+    db: Session, search: Optional[str] = None, viewer_id: int | None = None
 ) -> int:
-    query = db.query(models.Project)
-    if owner_id is not None:
-        query = query.filter(models.Project.owner_id == owner_id)
+    query = db.query(models.Project).filter(project_visible_to(viewer_id))
     if search:
         query = query.filter(models.Project.name.ilike(f"%{search}%"))
     return query.count()
@@ -282,9 +282,11 @@ def filter_tasks(
     tag: Optional[str] = None,
     skip: int = 0,
     limit: int = 100,
+    *,
+    viewer_id: int | None = None,
 ) -> tuple[list[models.Task], int]:
     """Filter tasks with multiple criteria and return both items and total count."""
-    query = db.query(models.Task)
+    query = db.query(models.Task).join(models.Task.project).filter(project_visible_to(viewer_id))
 
     if project_id is not None:
         query = query.filter(models.Task.project_id == project_id)
@@ -398,9 +400,15 @@ def get_task_comments(db: Session, task_id: int) -> list[models.TaskComment]:
     )
 
 
-def delete_task_comment(db: Session, comment_id: int) -> bool:
-    """Delete a comment by ID."""
-    comment = db.query(models.TaskComment).filter(models.TaskComment.id == comment_id).first()
+def delete_task_comment(
+    db: Session, task_id: int, comment_id: int, viewer_id: int | None
+) -> bool:
+    """Delete a comment on the specified task, respecting its author."""
+    comment = db.query(models.TaskComment).filter(
+        models.TaskComment.id == comment_id,
+        models.TaskComment.task_id == task_id,
+        or_(models.TaskComment.user_id.is_(None), models.TaskComment.user_id == viewer_id),
+    ).first()
     if not comment:
         return False
     db.delete(comment)
@@ -436,7 +444,12 @@ def get_tag_by_name(db: Session, name: str) -> models.Tag | None:
 
 def delete_tag(db: Session, tag_id: int) -> bool:
     db_tag = get_tag(db, tag_id)
-    if not db_tag:
+    if not db_tag or (
+        db.query(models.Task.id)
+        .join(models.Task.project)
+        .filter(models.Task.tags.any(models.Tag.id == tag_id), models.Project.owner_id.is_not(None))
+        .first()
+    ):
         return False
     db.delete(db_tag)
     db.commit()
@@ -471,10 +484,11 @@ def remove_tag_from_task(db: Session, task_id: int, tag_id: int) -> models.Task 
 # ANALYTICS & STATISTICS CRUD
 # ══════════════════════════════════════════════════════════════════════════════
 
-def get_analytics_overview(db: Session) -> dict:
-    """Compute global task management analytics and KPIs."""
-    total_projects = db.query(models.Project).count()
-    all_tasks = db.query(models.Task).all()
+def get_analytics_overview(db: Session, viewer_id: int | None = None) -> dict:
+    """Compute analytics for projects visible to the requesting user."""
+    access = project_visible_to(viewer_id)
+    total_projects = db.query(models.Project).filter(access).count()
+    all_tasks = db.query(models.Task).join(models.Task.project).filter(access).all()
     total_tasks = len(all_tasks)
 
     tasks_by_status = {"todo": 0, "in_progress": 0, "done": 0}
