@@ -152,6 +152,8 @@ pytest tests/ -v
 - `PATCH /projects/{id}` — Update project
 - `DELETE /projects/{id}` — Delete project (cascades to associated tasks)
 
+Projects created with a bearer token are private to their owner, including their tasks, comments, exports and statistics. Assignment does not grant access to another user's private project. Access to a private resource by anyone other than its owner returns `404`; list and analytics results exclude it. Projects created without authentication remain shared demo data. Global tags cannot be deleted while attached to a private project; detach the tag from the private task first.
+
 ### Tasks & Filtering
 - `POST /projects/{id}/tasks` — Create task with status, priority, and due date
 - `GET /tasks` — Multi-criteria filter (`?status=done&priority=urgent&search=auth&page=1&size=10`)

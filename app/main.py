@@ -16,6 +16,9 @@ from app.security import create_access_token
 from app.dependencies import (
     get_current_active_user,
     get_optional_user,
+    get_viewer_id,
+    require_visible_project,
+    require_visible_task,
 )
 
 # ── Create tables ────────────────────────────────────────────────────────────
@@ -357,9 +360,10 @@ def list_projects(
     skip: int = Query(0, ge=0),
     limit: int = Query(100, ge=1, le=100),
     search: Optional[str] = Query(None, description="Search by project name"),
+    viewer_id: int | None = Depends(get_viewer_id),
     db: Session = Depends(get_db),
 ):
-    return crud.get_projects(db, skip=skip, limit=limit, search=search)
+    return crud.get_projects(db, skip=skip, limit=limit, search=search, viewer_id=viewer_id)
 
 
 @app.get(
@@ -373,11 +377,12 @@ def list_projects_paginated(
     page: int = Query(1, ge=1, description="Page number starting at 1"),
     size: int = Query(10, ge=1, le=100, description="Page size"),
     search: Optional[str] = Query(None, description="Search by project name"),
+    viewer_id: int | None = Depends(get_viewer_id),
     db: Session = Depends(get_db),
 ):
     skip = (page - 1) * size
-    items = crud.get_projects(db, skip=skip, limit=size, search=search)
-    total = crud.count_projects(db, search=search)
+    items = crud.get_projects(db, skip=skip, limit=size, search=search, viewer_id=viewer_id)
+    total = crud.count_projects(db, search=search, viewer_id=viewer_id)
     pages = ceil(total / size) if size > 0 else 0
     return schemas.PaginatedResponse(
         items=items,
@@ -390,14 +395,11 @@ def list_projects_paginated(
 
 @app.get("/projects/{project_id}", response_model=schemas.ProjectResponse, tags=["Projects"])
 @limiter.limit("60/minute")
-def get_project(request: Request, project_id: int, db: Session = Depends(get_db)):
-    project = crud.get_project(db, project_id)
-    if not project:
-        raise HTTPException(status_code=404, detail="Project not found")
+def get_project(request: Request, project: models.Project = Depends(require_visible_project)):
     return project
 
 
-@app.patch("/projects/{project_id}", response_model=schemas.ProjectResponse, tags=["Projects"])
+@app.patch("/projects/{project_id}", response_model=schemas.ProjectResponse, tags=["Projects"], dependencies=[Depends(require_visible_project)])
 @limiter.limit("30/minute")
 def update_project(
     request: Request,
@@ -411,7 +413,7 @@ def update_project(
     return updated
 
 
-@app.delete("/projects/{project_id}", status_code=status.HTTP_204_NO_CONTENT, tags=["Projects"])
+@app.delete("/projects/{project_id}", status_code=status.HTTP_204_NO_CONTENT, tags=["Projects"], dependencies=[Depends(require_visible_project)])
 @limiter.limit("30/minute")
 def delete_project(request: Request, project_id: int, db: Session = Depends(get_db)):
     if not crud.delete_project(db, project_id):
@@ -427,6 +429,7 @@ def delete_project(request: Request, project_id: int, db: Session = Depends(get_
     response_model=schemas.TaskResponse,
     status_code=status.HTTP_201_CREATED,
     tags=["Tasks"],
+    dependencies=[Depends(require_visible_project)],
 )
 @limiter.limit("30/minute")
 def create_task(
@@ -445,6 +448,7 @@ def create_task(
     "/projects/{project_id}/tasks",
     response_model=list[schemas.TaskResponse],
     tags=["Tasks"],
+    dependencies=[Depends(require_visible_project)],
 )
 @limiter.limit("60/minute")
 def list_tasks_by_project(
@@ -477,6 +481,7 @@ def list_my_tasks(
     items, total = crud.filter_tasks(
         db,
         assignee_id=current_user.id,
+        viewer_id=current_user.id,
         status=status,
         priority=priority,
         skip=skip,
@@ -508,6 +513,7 @@ def list_all_tasks(
     priority: Optional[str] = Query(None, description="Filter by priority (low, medium, high, urgent)"),
     search: Optional[str] = Query(None, description="Search in title or description"),
     tag: Optional[str] = Query(None, description="Filter by tag name"),
+    viewer_id: int | None = Depends(get_viewer_id),
     db: Session = Depends(get_db),
 ):
     """Global task query with multi-field filtering and paginated envelope."""
@@ -520,6 +526,7 @@ def list_all_tasks(
         priority=priority,
         search=search,
         tag=tag,
+        viewer_id=viewer_id,
         skip=skip,
         limit=size,
     )
@@ -535,14 +542,11 @@ def list_all_tasks(
 
 @app.get("/tasks/{task_id}", response_model=schemas.TaskResponse, tags=["Tasks"])
 @limiter.limit("60/minute")
-def get_task(request: Request, task_id: int, db: Session = Depends(get_db)):
-    task = crud.get_task(db, task_id)
-    if not task:
-        raise HTTPException(status_code=404, detail="Task not found")
+def get_task(request: Request, task: models.Task = Depends(require_visible_task)):
     return task
 
 
-@app.patch("/tasks/{task_id}", response_model=schemas.TaskResponse, tags=["Tasks"])
+@app.patch("/tasks/{task_id}", response_model=schemas.TaskResponse, tags=["Tasks"], dependencies=[Depends(require_visible_task)])
 @limiter.limit("30/minute")
 def update_task(
     request: Request,
@@ -556,7 +560,7 @@ def update_task(
     return updated
 
 
-@app.delete("/tasks/{task_id}", status_code=status.HTTP_204_NO_CONTENT, tags=["Tasks"])
+@app.delete("/tasks/{task_id}", status_code=status.HTTP_204_NO_CONTENT, tags=["Tasks"], dependencies=[Depends(require_visible_task)])
 @limiter.limit("30/minute")
 def delete_task(request: Request, task_id: int, db: Session = Depends(get_db)):
     if not crud.delete_task(db, task_id):
@@ -572,6 +576,7 @@ def delete_task(request: Request, task_id: int, db: Session = Depends(get_db)):
     response_model=schemas.TaskCommentResponse,
     status_code=status.HTTP_201_CREATED,
     tags=["Task Comments"],
+    dependencies=[Depends(require_visible_task)],
 )
 @limiter.limit("30/minute")
 def create_comment(
@@ -592,6 +597,7 @@ def create_comment(
     "/tasks/{task_id}/comments",
     response_model=list[schemas.TaskCommentResponse],
     tags=["Task Comments"],
+    dependencies=[Depends(require_visible_task)],
 )
 @limiter.limit("60/minute")
 def list_comments(
@@ -600,8 +606,6 @@ def list_comments(
     db: Session = Depends(get_db),
 ):
     """List all comments on a specific task."""
-    if not crud.get_task(db, task_id):
-        raise HTTPException(status_code=404, detail="Task not found")
     return crud.get_task_comments(db, task_id)
 
 
@@ -609,16 +613,18 @@ def list_comments(
     "/tasks/{task_id}/comments/{comment_id}",
     status_code=status.HTTP_204_NO_CONTENT,
     tags=["Task Comments"],
+    dependencies=[Depends(require_visible_task)],
 )
 @limiter.limit("30/minute")
 def delete_comment(
     request: Request,
     task_id: int,
     comment_id: int,
+    viewer_id: int | None = Depends(get_viewer_id),
     db: Session = Depends(get_db),
 ):
     """Delete a comment from a task."""
-    if not crud.delete_task_comment(db, comment_id):
+    if not crud.delete_task_comment(db, task_id, comment_id, viewer_id):
         raise HTTPException(status_code=404, detail="Comment not found")
 
 
@@ -671,6 +677,7 @@ def delete_tag(request: Request, tag_id: int, db: Session = Depends(get_db)):
     "/tasks/{task_id}/tags/{tag_id}",
     response_model=schemas.TaskResponse,
     tags=["Tags"],
+    dependencies=[Depends(require_visible_task)],
 )
 @limiter.limit("30/minute")
 def assign_tag_to_task(
@@ -690,6 +697,7 @@ def assign_tag_to_task(
     "/tasks/{task_id}/tags/{tag_id}",
     response_model=schemas.TaskResponse,
     tags=["Tags"],
+    dependencies=[Depends(require_visible_task)],
 )
 @limiter.limit("30/minute")
 def remove_tag_from_task(
@@ -715,15 +723,20 @@ def remove_tag_from_task(
     tags=["Analytics"],
 )
 @limiter.limit("60/minute")
-def get_analytics_overview(request: Request, db: Session = Depends(get_db)):
-    """Global system-wide task management analytics, KPIs and completion rates."""
-    return crud.get_analytics_overview(db)
+def get_analytics_overview(
+    request: Request,
+    viewer_id: int | None = Depends(get_viewer_id),
+    db: Session = Depends(get_db),
+):
+    """Task management analytics for visible projects."""
+    return crud.get_analytics_overview(db, viewer_id=viewer_id)
 
 
 @app.get(
     "/projects/{project_id}/stats",
     response_model=schemas.ProjectStatsResponse,
     tags=["Analytics"],
+    dependencies=[Depends(require_visible_project)],
 )
 @limiter.limit("60/minute")
 def get_project_stats(
@@ -746,6 +759,7 @@ def get_project_stats(
     "/projects/{project_id}/export/csv",
     tags=["Projects"],
     summary="Export project tasks to CSV",
+    dependencies=[Depends(require_visible_project)],
 )
 @limiter.limit("20/minute")
 def export_project_tasks_csv(
