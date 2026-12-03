@@ -155,6 +155,12 @@ class TestTaskFilteringAndPagination:
         for item in data["items"]:
             assert item["priority"] == "urgent"
 
+    @pytest.mark.parametrize("field", ["status", "priority"])
+    def test_filter_tasks_rejects_unknown_values(self, field):
+        response = client.get("/tasks", params={field: "invalid"})
+        assert response.status_code == 422
+        assert response.json()["detail"][0]["loc"] == ["query", field]
+
     def test_filter_tasks_by_project_id(self):
         resp = client.get(f"/tasks?project_id={self.p_b_id}")
         assert resp.status_code == 200

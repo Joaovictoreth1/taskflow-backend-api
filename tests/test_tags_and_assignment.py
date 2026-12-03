@@ -179,6 +179,10 @@ class TestTaskAssignment:
         assert data["items"][0]["title"] == "My Task 1"
         assert data["items"][0]["assignee_id"] == user_id
 
+        invalid = client.get("/tasks/my-tasks?status=invalid", headers=headers)
+        assert invalid.status_code == 422
+        assert invalid.json()["detail"][0]["loc"] == ["query", "status"]
+
     def test_list_my_tasks_unauthorized(self):
         resp = client.get("/tasks/my-tasks")
         assert resp.status_code == 401
