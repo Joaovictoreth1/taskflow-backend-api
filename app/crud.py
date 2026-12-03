@@ -266,6 +266,7 @@ def get_tasks_by_project(
     return (
         db.query(models.Task)
         .filter(models.Task.project_id == project_id)
+        .order_by(models.Task.id)
         .offset(skip)
         .limit(limit)
         .all()
