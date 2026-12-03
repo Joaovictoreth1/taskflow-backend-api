@@ -63,7 +63,7 @@ taskflow-backend-api/
 ### Task Attributes
 - **Status:** `todo` (default), `in_progress`, `done`
 - **Priority:** `low`, `medium` (default), `high`, `urgent`
-- **Due Date:** Optional ISO 8601 datetime (`due_date`)
+- **Due Date:** Optional ISO 8601 datetime (`due_date`). An explicit offset is converted to UTC; values without an offset are treated as UTC. Send `null` in a task PATCH to clear the deadline.
 
 ---
 
@@ -129,11 +129,13 @@ The API will be available at `http://localhost:8000` with PostgreSQL connected o
 
 ## 🧪 Automated Testing
 
-The project includes **71 comprehensive integration tests** covering all endpoints, authentication flows, relational cascades, rate limit bypass in test mode, and pagination:
+The integration suite covers CRUD, authentication, relational cascades, and pagination. Install `requirements.txt`, then run the suite from the repository root with an isolated SQLite URL so application startup does not connect to a configured deployment database:
 
 ```bash
-pytest tests/ -v
+DATABASE_URL=sqlite:// python -m pytest tests/ -v
 ```
+
+Test fixtures use a separate in-memory SQLite database and reset its tables between tests. They disable request throttling so the CRUD and authentication tests are not affected by the rate limiter.
 
 ---
 
@@ -154,6 +156,7 @@ pytest tests/ -v
 
 ### Tasks & Filtering
 - `POST /projects/{id}/tasks` — Create task with status, priority, and due date
+- `GET /projects/{id}/tasks` — List tasks by ascending ID, with `skip` and `limit`
 - `GET /tasks` — Multi-criteria filter (`?status=done&priority=urgent&search=auth&page=1&size=10`)
 - `GET /tasks/{id}` — Get single task
 - `PATCH /tasks/{id}` — Update task status, priority, or due date
