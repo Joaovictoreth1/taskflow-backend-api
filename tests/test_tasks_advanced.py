@@ -51,6 +51,21 @@ class TestTaskPriorityAndDueDate:
         )
         assert resp.status_code == 422
 
+    def test_due_date_offsets_are_preserved_as_utc_on_create_and_update(self):
+        created = client.post(
+            f"/projects/{self.project_id}/tasks",
+            json={"title": "Time zone test", "due_date": "2026-11-20T23:00:00-03:00"},
+        )
+        assert created.status_code == 201
+        assert created.json()["due_date"] == "2026-11-21T02:00:00"
+
+        updated = client.patch(
+            f"/tasks/{created.json()['id']}",
+            json={"due_date": "2026-11-21T01:00:00+05:00"},
+        )
+        assert updated.status_code == 200
+        assert updated.json()["due_date"] == "2026-11-20T20:00:00"
+
     def test_clear_task_due_date(self):
         task_resp = client.post(
             f"/projects/{self.project_id}/tasks",

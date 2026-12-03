@@ -243,7 +243,7 @@ def create_task(
         description=task.description,
         status=models.TaskStatus(task.status),
         priority=models.TaskPriority(task.priority),
-        due_date=task.due_date,
+        due_date=_utc_due_date(task.due_date),
     )
 
     if getattr(task, "tag_ids", None):
@@ -322,11 +322,19 @@ def update_task(
             value = models.TaskStatus(value)
         elif key == "priority" and value is not None:
             value = models.TaskPriority(value)
+        elif key == "due_date":
+            value = _utc_due_date(value)
         setattr(db_task, key, value)
 
     db.commit()
     db.refresh(db_task)
     return db_task
+
+
+def _utc_due_date(value: datetime | None) -> datetime | None:
+    if value is None or value.tzinfo is None:
+        return value
+    return value.astimezone(timezone.utc).replace(tzinfo=None)
 
 
 def delete_task(db: Session, task_id: int) -> bool:
