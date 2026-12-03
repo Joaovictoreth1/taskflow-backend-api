@@ -81,6 +81,20 @@ class TestTaskPriorityAndDueDate:
         assert data["priority"] == "high"
         assert data["status"] == "in_progress"
 
+    @pytest.mark.parametrize("field", ["title", "description", "status", "priority"])
+    def test_update_task_rejects_null_for_required_fields(self, field):
+        created = client.post(
+            f"/projects/{self.project_id}/tasks",
+            json={"title": "Keep existing values"},
+        )
+        assert created.status_code == 201
+        path = f"/tasks/{created.json()['id']}"
+
+        response = client.patch(path, json={field: None})
+        assert response.status_code == 422
+        assert response.json()["detail"][0]["loc"] == ["body", field]
+        assert client.get(path).json()[field] == created.json()[field]
+
 
 class TestTaskFilteringAndPagination:
     def setup_method(self):
