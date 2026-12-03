@@ -50,6 +50,7 @@ class TestAnalytics:
             "title": "Task 1",
             "status": "done",
             "priority": "high",
+            "due_date": past_date,
         })
         # Task 2: in_progress overdue
         client.post(f"/projects/{pid}/tasks", json={
@@ -65,20 +66,25 @@ class TestAnalytics:
             "priority": "medium",
             "due_date": future_date,
         })
+        assert client.post(f"/projects/{pid}/tasks", json={
+            "title": "Task without a deadline",
+            "status": "todo",
+            "priority": "medium",
+        }).status_code == 201
 
         resp = client.get("/analytics/overview")
         assert resp.status_code == 200
         data = resp.json()
         assert data["total_projects"] >= 1
-        assert data["total_tasks"] == 3
+        assert data["total_tasks"] == 4
         assert data["completed_tasks"] == 1
         assert data["in_progress_tasks"] == 1
-        assert data["todo_tasks"] == 1
+        assert data["todo_tasks"] == 2
         assert data["overdue_tasks"] == 1
-        assert data["completion_rate_percent"] == 33.33
+        assert data["completion_rate_percent"] == 25.0
         assert data["tasks_by_priority"]["urgent"] == 1
         assert data["tasks_by_priority"]["high"] == 1
-        assert data["tasks_by_priority"]["medium"] == 1
+        assert data["tasks_by_priority"]["medium"] == 2
 
     def test_project_stats_success(self):
         p_resp = client.post("/projects", json={"name": "Project Metrics"})
