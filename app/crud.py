@@ -276,8 +276,8 @@ def filter_tasks(
     db: Session,
     project_id: Optional[int] = None,
     assignee_id: Optional[int] = None,
-    status: Optional[str] = None,
-    priority: Optional[str] = None,
+    status: Optional[models.TaskStatus] = None,
+    priority: Optional[models.TaskPriority] = None,
     search: Optional[str] = None,
     tag: Optional[str] = None,
     skip: int = 0,
@@ -291,9 +291,9 @@ def filter_tasks(
     if assignee_id is not None:
         query = query.filter(models.Task.assignee_id == assignee_id)
     if status is not None:
-        query = query.filter(models.Task.status == models.TaskStatus(status))
+        query = query.filter(models.Task.status == status)
     if priority is not None:
-        query = query.filter(models.Task.priority == models.TaskPriority(priority))
+        query = query.filter(models.Task.priority == priority)
     if tag:
         query = query.join(models.Task.tags).filter(models.Tag.name == tag.lower().strip())
     if search:
