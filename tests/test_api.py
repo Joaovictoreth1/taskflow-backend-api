@@ -78,11 +78,14 @@ class TestStudents:
         assert len(response.json()) == 2
 
     def test_list_students_pagination(self):
+        ids = []
         for i in range(5):
-            self._create_student(f"Student {i}", f"student{i}@example.com")
+            response = self._create_student(f"Student {i}", f"student{i}@example.com")
+            ids.append(response.json()["id"])
         response = client.get("/students?skip=2&limit=2")
         assert response.status_code == 200
         assert len(response.json()) == 2
+        assert [student["id"] for student in response.json()] == ids[2:4]
 
     def test_get_student(self):
         create_resp = self._create_student()
@@ -104,9 +107,32 @@ class TestStudents:
         assert response.status_code == 200
         assert response.json()["name"] == "João Updated"
 
+    @pytest.mark.parametrize("field", ["name", "email"])
+    def test_update_student_rejects_explicit_null(self, field):
+        student = self._create_student().json()
+        path = f"/students/{student['id']}"
+        response = client.patch(path, json={field: None})
+        assert response.status_code == 422
+        assert response.json()["detail"][0]["loc"] == ["body", field]
+        assert client.get(path).json()[field] == student[field]
+
     def test_update_student_not_found(self):
         response = client.patch("/students/999", json={"name": "Ghost"})
         assert response.status_code == 404
+
+    def test_update_student_rejects_another_students_email(self):
+        first = self._create_student().json()
+        second = self._create_student("Maria", "maria@example.com").json()
+        path = f"/students/{second['id']}"
+
+        response = client.patch(path, json={"email": first["email"].upper(), "name": "Alterado"})
+
+        assert response.status_code == 400
+        assert response.json()["detail"] == "Email already registered"
+        assert client.get(path).json()["email"] == second["email"]
+        assert client.get(path).json()["name"] == second["name"]
+        assert client.patch(path, json={"email": second["email"].upper()}).status_code == 200
+        assert client.patch("/students/999", json={"email": first["email"]}).status_code == 404
 
     def test_delete_student(self):
         create_resp = self._create_student()
@@ -210,6 +236,15 @@ class TestProjects:
         )
         assert response.status_code == 200
         assert response.json()["name"] == "TaskFlow v2"
+
+    @pytest.mark.parametrize("field", ["name", "description"])
+    def test_update_project_rejects_explicit_null(self, field):
+        project = self._create_project().json()
+        path = f"/projects/{project['id']}"
+        response = client.patch(path, json={field: None})
+        assert response.status_code == 422
+        assert response.json()["detail"][0]["loc"] == ["body", field]
+        assert client.get(path).json()[field] == project[field]
 
     def test_update_project_not_found(self):
         assert client.patch("/projects/999", json={"name": "X"}).status_code == 404
@@ -338,4 +373,3 @@ class TestTasks:
         data = response.json()
         assert len(data["tasks"]) == 1
         assert data["tasks"][0]["title"] == "Nested task"
-

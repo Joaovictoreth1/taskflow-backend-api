@@ -135,6 +135,13 @@ class StudentUpdate(BaseModel):
     name: Optional[str] = Field(default=None, min_length=2, max_length=120)
     email: Optional[str] = Field(default=None, max_length=255)
 
+    @field_validator("name", "email")
+    @classmethod
+    def reject_explicit_null(cls, value: Optional[str]) -> str:
+        if value is None:
+            raise ValueError("Field cannot be null")
+        return value
+
     @field_validator("email")
     @classmethod
     def validate_email(cls, v: Optional[str]) -> Optional[str]:
@@ -277,6 +284,13 @@ class ProjectCreate(ProjectBase):
 class ProjectUpdate(BaseModel):
     name: Optional[str] = Field(default=None, min_length=1, max_length=200)
     description: Optional[str] = Field(default=None, max_length=5000)
+
+    @field_validator("name", "description")
+    @classmethod
+    def reject_explicit_null(cls, value: Optional[str]) -> str:
+        if value is None:
+            raise ValueError("Field cannot be null")
+        return value
 
 
 class ProjectResponse(ProjectBase):
