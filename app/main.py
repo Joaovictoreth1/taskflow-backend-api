@@ -5,6 +5,7 @@ from typing import Optional
 from fastapi import FastAPI, Depends, HTTPException, Query, Request, Response, status
 from fastapi.security import OAuth2PasswordRequestForm
 from fastapi.middleware.cors import CORSMiddleware
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 from slowapi import Limiter, _rate_limit_exceeded_handler
 from slowapi.util import get_remote_address
@@ -272,7 +273,14 @@ def update_student(
     student: schemas.StudentUpdate,
     db: Session = Depends(get_db),
 ):
-    updated = crud.update_student(db, student_id, student)
+    try:
+        updated = crud.update_student(db, student_id, student)
+    except IntegrityError:
+        db.rollback()
+        existing = crud.get_student_by_email(db, student.email) if student.email is not None else None
+        if existing and existing.id != student_id:
+            raise HTTPException(status_code=400, detail="Email already registered")
+        raise
     if not updated:
         raise HTTPException(status_code=404, detail="Student not found")
     return updated

@@ -120,6 +120,20 @@ class TestStudents:
         response = client.patch("/students/999", json={"name": "Ghost"})
         assert response.status_code == 404
 
+    def test_update_student_rejects_another_students_email(self):
+        first = self._create_student().json()
+        second = self._create_student("Maria", "maria@example.com").json()
+        path = f"/students/{second['id']}"
+
+        response = client.patch(path, json={"email": first["email"].upper(), "name": "Alterado"})
+
+        assert response.status_code == 400
+        assert response.json()["detail"] == "Email already registered"
+        assert client.get(path).json()["email"] == second["email"]
+        assert client.get(path).json()["name"] == second["name"]
+        assert client.patch(path, json={"email": second["email"].upper()}).status_code == 200
+        assert client.patch("/students/999", json={"email": first["email"]}).status_code == 404
+
     def test_delete_student(self):
         create_resp = self._create_student()
         student_id = create_resp.json()["id"]
