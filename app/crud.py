@@ -3,7 +3,7 @@
 from typing import Optional
 from datetime import datetime, timezone
 from sqlalchemy.orm import Session
-from sqlalchemy import or_, func
+from sqlalchemy import case, func, or_
 
 from app import models, schemas
 from app.security import hash_password, verify_password
@@ -243,7 +243,7 @@ def create_task(
         description=task.description,
         status=models.TaskStatus(task.status),
         priority=models.TaskPriority(task.priority),
-        due_date=task.due_date,
+        due_date=_utc_due_date(task.due_date),
     )
 
     if getattr(task, "tag_ids", None):
@@ -266,6 +266,7 @@ def get_tasks_by_project(
     return (
         db.query(models.Task)
         .filter(models.Task.project_id == project_id)
+        .order_by(models.Task.id)
         .offset(skip)
         .limit(limit)
         .all()
@@ -276,8 +277,8 @@ def filter_tasks(
     db: Session,
     project_id: Optional[int] = None,
     assignee_id: Optional[int] = None,
-    status: Optional[str] = None,
-    priority: Optional[str] = None,
+    status: Optional[models.TaskStatus] = None,
+    priority: Optional[models.TaskPriority] = None,
     search: Optional[str] = None,
     tag: Optional[str] = None,
     skip: int = 0,
@@ -291,9 +292,9 @@ def filter_tasks(
     if assignee_id is not None:
         query = query.filter(models.Task.assignee_id == assignee_id)
     if status is not None:
-        query = query.filter(models.Task.status == models.TaskStatus(status))
+        query = query.filter(models.Task.status == status)
     if priority is not None:
-        query = query.filter(models.Task.priority == models.TaskPriority(priority))
+        query = query.filter(models.Task.priority == priority)
     if tag:
         query = query.join(models.Task.tags).filter(models.Tag.name == tag.lower().strip())
     if search:
@@ -322,11 +323,19 @@ def update_task(
             value = models.TaskStatus(value)
         elif key == "priority" and value is not None:
             value = models.TaskPriority(value)
+        elif key == "due_date":
+            value = _utc_due_date(value)
         setattr(db_task, key, value)
 
     db.commit()
     db.refresh(db_task)
     return db_task
+
+
+def _utc_due_date(value: datetime | None) -> datetime | None:
+    if value is None or value.tzinfo is None:
+        return value
+    return value.astimezone(timezone.utc).replace(tzinfo=None)
 
 
 def delete_task(db: Session, task_id: int) -> bool:
@@ -474,30 +483,25 @@ def remove_tag_from_task(db: Session, task_id: int, tag_id: int) -> models.Task 
 def get_analytics_overview(db: Session) -> dict:
     """Compute global task management analytics and KPIs."""
     total_projects = db.query(models.Project).count()
-    all_tasks = db.query(models.Task).all()
-    total_tasks = len(all_tasks)
-
     tasks_by_status = {"todo": 0, "in_progress": 0, "done": 0}
     tasks_by_priority = {"low": 0, "medium": 0, "high": 0, "urgent": 0}
 
-    now = datetime.now(timezone.utc)
+    now = datetime.now(timezone.utc).replace(tzinfo=None)
+    overdue = (models.Task.status != models.TaskStatus.DONE) & (models.Task.due_date < now)
+    groups = db.query(
+        models.Task.status,
+        models.Task.priority,
+        func.count(models.Task.id),
+        func.count(case((overdue, 1))),
+    ).group_by(models.Task.status, models.Task.priority).all()
+    total_tasks = 0
     overdue_count = 0
 
-    for task in all_tasks:
-        s_val = task.status.value if hasattr(task.status, "value") else str(task.status)
-        p_val = task.priority.value if hasattr(task.priority, "value") else str(task.priority)
-
-        if s_val in tasks_by_status:
-            tasks_by_status[s_val] += 1
-        if p_val in tasks_by_priority:
-            tasks_by_priority[p_val] += 1
-
-        if task.due_date:
-            due = task.due_date
-            if due.tzinfo is None:
-                due = due.replace(tzinfo=timezone.utc)
-            if due < now and s_val != "done":
-                overdue_count += 1
+    for task_status, priority, count, overdue_in_group in groups:
+        tasks_by_status[task_status.value] += count
+        tasks_by_priority[priority.value] += count
+        total_tasks += count
+        overdue_count += overdue_in_group
 
     completed = tasks_by_status["done"]
     in_progress = tasks_by_status["in_progress"]
