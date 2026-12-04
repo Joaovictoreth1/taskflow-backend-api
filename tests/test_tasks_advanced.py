@@ -235,8 +235,10 @@ class TestProjectPagination:
         assert "Machine Learning" in data[0]["name"]
 
     def test_paginated_projects(self):
+        ids = []
         for i in range(12):
-            client.post("/projects", json={"name": f"Enterprise Project {i:02d}"})
+            created = client.post("/projects", json={"name": f"Enterprise Project {i:02d}"})
+            ids.append(created.json()["id"])
 
         resp = client.get("/projects/paginated?page=1&size=5")
         assert resp.status_code == 200
@@ -246,9 +248,11 @@ class TestProjectPagination:
         assert data["size"] == 5
         assert data["pages"] == 3
         assert len(data["items"]) == 5
+        assert [project["id"] for project in data["items"]] == ids[:5]
 
         # Check page 3 (remaining 2)
         resp3 = client.get("/projects/paginated?page=3&size=5")
         assert resp3.status_code == 200
         data3 = resp3.json()
         assert len(data3["items"]) == 2
+        assert [project["id"] for project in data3["items"]] == ids[10:]

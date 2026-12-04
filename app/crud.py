@@ -86,7 +86,7 @@ def get_student_by_email(db: Session, email: str) -> models.Student | None:
 
 
 def get_students(db: Session, skip: int = 0, limit: int = 100) -> list[models.Student]:
-    return db.query(models.Student).offset(skip).limit(limit).all()
+    return db.query(models.Student).order_by(models.Student.id).offset(skip).limit(limit).all()
 
 
 def update_student(
@@ -186,7 +186,7 @@ def get_projects(
         query = query.filter(models.Project.owner_id == owner_id)
     if search:
         query = query.filter(models.Project.name.ilike(f"%{search}%"))
-    return query.offset(skip).limit(limit).all()
+    return query.order_by(models.Project.id).offset(skip).limit(limit).all()
 
 
 def count_projects(

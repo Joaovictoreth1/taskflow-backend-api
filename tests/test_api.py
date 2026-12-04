@@ -78,11 +78,14 @@ class TestStudents:
         assert len(response.json()) == 2
 
     def test_list_students_pagination(self):
+        ids = []
         for i in range(5):
-            self._create_student(f"Student {i}", f"student{i}@example.com")
+            response = self._create_student(f"Student {i}", f"student{i}@example.com")
+            ids.append(response.json()["id"])
         response = client.get("/students?skip=2&limit=2")
         assert response.status_code == 200
         assert len(response.json()) == 2
+        assert [student["id"] for student in response.json()] == ids[2:4]
 
     def test_get_student(self):
         create_resp = self._create_student()
