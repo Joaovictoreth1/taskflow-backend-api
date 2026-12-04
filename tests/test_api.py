@@ -104,6 +104,15 @@ class TestStudents:
         assert response.status_code == 200
         assert response.json()["name"] == "João Updated"
 
+    @pytest.mark.parametrize("field", ["name", "email"])
+    def test_update_student_rejects_explicit_null(self, field):
+        student = self._create_student().json()
+        path = f"/students/{student['id']}"
+        response = client.patch(path, json={field: None})
+        assert response.status_code == 422
+        assert response.json()["detail"][0]["loc"] == ["body", field]
+        assert client.get(path).json()[field] == student[field]
+
     def test_update_student_not_found(self):
         response = client.patch("/students/999", json={"name": "Ghost"})
         assert response.status_code == 404
@@ -210,6 +219,15 @@ class TestProjects:
         )
         assert response.status_code == 200
         assert response.json()["name"] == "TaskFlow v2"
+
+    @pytest.mark.parametrize("field", ["name", "description"])
+    def test_update_project_rejects_explicit_null(self, field):
+        project = self._create_project().json()
+        path = f"/projects/{project['id']}"
+        response = client.patch(path, json={field: None})
+        assert response.status_code == 422
+        assert response.json()["detail"][0]["loc"] == ["body", field]
+        assert client.get(path).json()[field] == project[field]
 
     def test_update_project_not_found(self):
         assert client.patch("/projects/999", json={"name": "X"}).status_code == 404
@@ -338,4 +356,3 @@ class TestTasks:
         data = response.json()
         assert len(data["tasks"]) == 1
         assert data["tasks"][0]["title"] == "Nested task"
-
