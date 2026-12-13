@@ -95,7 +95,10 @@ pip install -r requirements.txt
 
 # Configure environment
 cp .env.example .env
+python -c 'import secrets; print(secrets.token_hex(32))'
 ```
+
+Cole a chave gerada em `SECRET_KEY` no seu `.env`. Mantenha esse arquivo fora do Git.
 
 ### 2. Database Migrations
 
@@ -107,7 +110,7 @@ alembic upgrade head
 ### 3. Run Development Server
 
 ```bash
-uvicorn app.main:app --reload --port 8000
+uvicorn app.main:app --env-file .env --reload --port 8000
 ```
 
 - Interactive OpenAPI Swagger UI: `http://localhost:8000/docs`
@@ -168,7 +171,7 @@ npm run lighthouse -- http://localhost:8000/web/ --only-categories=performance,a
 
 ## 🐳 Docker & Docker Compose
 
-Run the complete production stack (FastAPI backend + PostgreSQL 16) with a single command:
+Para iniciar a API com PostgreSQL 16 via Docker Compose, defina `SECRET_KEY` e `POSTGRES_PASSWORD` no `.env`. Gere um valor hexadecimal diferente para cada uma usando o comando do início rápido. Se já houver um volume PostgreSQL, informe a senha desse banco ou atualize-a no PostgreSQL antes de alterar a configuração.
 
 ```bash
 docker compose up -d --build
@@ -187,6 +190,8 @@ DATABASE_URL=sqlite:// python -m pytest tests/ -v
 ```
 
 Test fixtures use a separate in-memory SQLite database and reset its tables between tests. They disable request throttling so the CRUD and authentication tests are not affected by the rate limiter.
+
+Na exportação CSV, títulos e descrições que uma planilha poderia interpretar como fórmulas recebem um apóstrofo inicial. A API não altera o texto salvo.
 
 ---
 

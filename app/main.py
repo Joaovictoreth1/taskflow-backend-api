@@ -1,5 +1,7 @@
 """FastAPI application with CORS, Rate Limiting, JWT Auth, and Relational CRUD."""
 
+import csv
+import io
 from math import ceil
 from pathlib import Path
 from typing import Optional
@@ -745,6 +747,14 @@ def get_project_stats(
 # PROJECT EXPORT ROUTES
 # ══════════════════════════════════════════════════════════════════════════════
 
+def spreadsheet_text(value: str | None) -> str:
+    if not value:
+        return ""
+    if value.startswith(("\t", "\r", "\n")) or value.lstrip().startswith(("=", "+", "-", "@")):
+        return "'" + value
+    return value
+
+
 @app.get(
     "/projects/{project_id}/export/csv",
     tags=["Projects"],
@@ -757,9 +767,6 @@ def export_project_tasks_csv(
     db: Session = Depends(get_db),
 ):
     """Generate and download a CSV file of all tasks in a project."""
-    import csv
-    import io
-
     project = crud.get_project(db, project_id)
     if not project:
         raise HTTPException(status_code=404, detail="Project not found")
@@ -773,7 +780,10 @@ def export_project_tasks_csv(
         p_val = task.priority.value if hasattr(task.priority, "value") else str(task.priority)
         due = task.due_date.isoformat() if task.due_date else ""
         created = task.created_at.isoformat() if task.created_at else ""
-        writer.writerow([task.id, task.title, s_val, p_val, due, created, task.description])
+        writer.writerow([
+            task.id, spreadsheet_text(task.title), s_val, p_val, due, created,
+            spreadsheet_text(task.description),
+        ])
 
     csv_data = output.getvalue()
     filename = f"project_{project_id}_tasks.csv"

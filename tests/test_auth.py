@@ -1,5 +1,9 @@
 """Tests for authentication, JWT security, and user management."""
 
+import os
+import subprocess
+import sys
+
 import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import create_engine
@@ -11,6 +15,21 @@ from app.main import app
 from app.security import create_access_token
 
 from tests.conftest import client
+
+
+@pytest.mark.parametrize("secret", [None, "too-short"])
+def test_signing_configuration_rejects_missing_or_short_secrets(secret):
+    env = os.environ.copy()
+    if secret is None:
+        env.pop("SECRET_KEY", None)
+    else:
+        env["SECRET_KEY"] = secret
+    result = subprocess.run(
+        [sys.executable, "-c", "import app.security"],
+        env=env, capture_output=True, text=True, check=False,
+    )
+    assert result.returncode != 0
+    assert "Defina SECRET_KEY com pelo menos 32 caracteres" in result.stderr
 
 
 class TestAuthRegistration:

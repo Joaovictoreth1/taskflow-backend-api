@@ -7,9 +7,9 @@ import bcrypt
 from jose import jwt, JWTError
 
 # ── Configuration ────────────────────────────────────────────────────────────
-SECRET_KEY = os.getenv(
-    "SECRET_KEY", "super-secret-taskflow-jwt-key-change-in-production-123456789"
-)
+SECRET_KEY = os.getenv("SECRET_KEY", "")
+if len(SECRET_KEY.strip()) < 32:
+    raise RuntimeError("Defina SECRET_KEY com pelo menos 32 caracteres antes de iniciar a API.")
 ALGORITHM = os.getenv("ALGORITHM", "HS256")
 ACCESS_TOKEN_EXPIRE_MINUTES = int(os.getenv("ACCESS_TOKEN_EXPIRE_MINUTES", "60"))
 
@@ -59,4 +59,3 @@ def decode_access_token(token: str) -> dict[str, Any] | None:
         return payload
     except JWTError:
         return None
-

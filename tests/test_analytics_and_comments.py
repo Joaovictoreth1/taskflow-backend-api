@@ -1,5 +1,7 @@
 """Integration tests for Analytics, Task Comments, User Management, and CSV Export."""
 
+import csv
+import io
 from datetime import datetime, timezone, timedelta
 from tests.conftest import client
 
@@ -288,6 +290,20 @@ class TestProjectExport:
         assert "ID,Title,Status,Priority,Due Date,Created At,Description" in lines[0]
         assert "Backend Architecture" in lines[1] or "Backend Architecture" in lines[2]
         assert "Frontend React" in lines[1] or "Frontend React" in lines[2]
+
+    def test_export_preserves_text_that_spreadsheets_could_interpret(self):
+        project = client.post("/projects", json={"name": "Export Plain Text"}).json()
+        response = client.post(f"/projects/{project['id']}/tasks", json={
+            "title": "+ Revisar arquitetura",
+            "description": "  - Revisão inicial, com vírgula",
+        })
+        assert response.status_code == 201
+
+        response = client.get(f"/projects/{project['id']}/export/csv")
+        assert response.status_code == 200
+        row, = csv.DictReader(io.StringIO(response.text))
+        assert row["Title"] == "'+ Revisar arquitetura"
+        assert row["Description"] == "'  - Revisão inicial, com vírgula"
 
     def test_export_project_not_found(self):
         resp = client.get("/projects/99999/export/csv")
