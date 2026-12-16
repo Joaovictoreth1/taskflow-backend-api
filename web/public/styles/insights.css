@@ -1,0 +1,106 @@
+.insights {
+  border: 1px solid var(--line);
+  border-radius: .65rem;
+  background: #121a14;
+  padding: .9rem;
+  margin-block-start: .5rem;
+}
+
+.insight-copy {
+  color: var(--muted);
+  margin-block-end: .85rem;
+}
+
+.insight-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: .8rem;
+  align-items: start;
+}
+
+.insight-group {
+  padding: .72rem;
+  border: 1px solid var(--line);
+  border-radius: .5rem;
+  min-inline-size: 0;
+}
+
+.insight-group h3 {
+  font-size: 1.05rem;
+  padding-block-end: .35rem;
+}
+
+.insight-group ul {
+  display: grid;
+  gap: .45rem;
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+
+.insight-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: .35rem .75rem;
+  align-items: center;
+  border-block-start: 1px solid var(--line);
+  padding-block: .45rem;
+  overflow-wrap: anywhere;
+}
+
+.insight-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .2rem .5rem;
+  align-items: baseline;
+  justify-content: space-between;
+}
+
+.insight-name {
+  font-weight: 650;
+}
+
+.insight-value {
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.insight-bar {
+  grid-column: 1;
+  inline-size: 100%;
+  block-size: .55rem;
+}
+
+.insight-row .button {
+  grid-column: 2;
+  grid-row: 1 / span 2;
+  justify-self: start;
+}
+
+.bar-done {
+  accent-color: var(--signal);
+}
+
+.bar-in_progress {
+  accent-color: var(--blue);
+}
+
+.bar-high {
+  accent-color: var(--warm);
+}
+
+.bar-urgent {
+  accent-color: var(--danger);
+}
+
+@media (max-width: 840px) {
+  .insight-grid,
+  .insight-row {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .insight-row .button {
+    grid-column: auto;
+    grid-row: auto;
+  }
+}
