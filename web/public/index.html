@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="TaskFlow: organize projetos, acompanhe tarefas e dê contexto a cada entrega. Experimente o painel conectado à API local ou a demonstração offline.">
+  <meta name="theme-color" content="#0c100f">
+  <title>TaskFlow — Um fluxo, do plano à entrega</title>
+  <link rel="icon" href="./mark.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="./styles/site.css">
+  <script type="module" src="./site.js"></script>
+</head>
+<body>
+  <a class="skip-link" href="#main">Pular para o conteúdo</a>
+  <header class="header wrap">
+    <a class="wordmark" href="./" aria-label="TaskFlow, início">
+      <img src="./mark.svg" width="36" height="36" alt="">
+      TaskFlow<span>.</span>
+    </a>
+    <nav aria-label="Principal">
+      <a class="nav-guide" href="#tour">Como funciona</a>
+      <a class="button button-outline" href="./workspace.html">Abrir painel <span aria-hidden="true">↗</span></a>
+    </nav>
+  </header>
+  <main id="main" tabindex="-1">
+    <section class="hero wrap" aria-labelledby="hero-title">
+      <div class="hero-copy">
+        <p class="eyebrow"><span class="signal" aria-hidden="true"></span> Projetos em movimento</p>
+        <h1 id="hero-title">Dê direção<br>ao <em>trabalho.</em></h1>
+        <p class="lede">Planeje em projetos, organize tarefas e acompanhe decisões. Um espaço para saber o que fazer agora e o que vem depois.</p>
+        <div class="actions">
+          <a class="button button-primary" href="./workspace.html">Entrar no painel <span aria-hidden="true">↗</span></a>
+          <a class="button button-quiet" href="#tour">Conhecer o fluxo <span aria-hidden="true">↓</span></a>
+        </div>
+      </div>
+      <figure class="figure" data-scene>
+        <div class="stage" data-stage aria-hidden="true">
+          <img class="scene-fallback" src="./scene.svg" alt="" width="640" height="540" fetchpriority="high">
+        </div>
+        <figcaption><span>FIG. 01</span> Três estados, um fluxo <span aria-hidden="true">◈</span></figcaption>
+      </figure>
+      <div class="hero-index" aria-hidden="true"><span>TF / TERMINAL</span><span>01 — 03</span><span>WORKSPACE</span></div>
+    </section>
+
+    <section class="workflow wrap" id="tour" aria-labelledby="tour-title">
+      <p class="eyebrow"><span>01 /</span> O fluxo</p>
+      <div class="section-intro">
+        <h2 id="tour-title">Cada entrega<br>tem um <em>caminho.</em></h2>
+        <p>O contexto vive junto do trabalho. Passe da visão de um projeto à conversa de uma única tarefa sem perder o fio.</p>
+      </div>
+      <ol class="steps">
+        <li data-reveal>
+          <span class="step-index">01</span>
+          <div class="step-icon" aria-hidden="true">▱</div>
+          <h3>Defina o projeto</h3>
+          <p>Dê um nome e um objetivo ao espaço de trabalho. Acompanhe o volume de tarefas e a taxa de conclusão.</p>
+        </li>
+        <li data-reveal>
+          <span class="step-index">02</span>
+          <div class="step-icon" aria-hidden="true">⊞</div>
+          <h3>Priorize a execução</h3>
+          <p>Filtre por estado, prioridade, responsável ou etiqueta. Alterne entre lista e quadro para revisar a mesma página.</p>
+        </li>
+        <li data-reveal>
+          <span class="step-index">03</span>
+          <div class="step-icon" aria-hidden="true">◎</div>
+          <h3>Registre decisões</h3>
+          <p>Comente no contexto da tarefa, mantenha os responsáveis visíveis e indique o trabalho concluído.</p>
+        </li>
+      </ol>
+    </section>
+
+    <section class="connection wrap" aria-labelledby="connection-title" data-reveal>
+      <p class="eyebrow"><span>02 /</span> A conexão</p>
+      <div class="connection-panel">
+        <div>
+          <h2 id="connection-title">Da sua máquina<br>para o <em>painel.</em></h2>
+          <p>Com o FastAPI disponível, o painel usa seus dados da API. Sem conexão, ele avisa e abre uma demonstração isolada. Nenhuma alteração da demo é enviada ao servidor.</p>
+        </div>
+        <div class="terminal">
+          <p class="terminal-label"><span aria-hidden="true">●</span> Terminal local</p>
+          <pre><code>uvicorn app.main:app --reload</code></pre>
+          <a href="/docs">Consultar a documentação da API <span aria-hidden="true">↗</span></a>
+        </div>
+      </div>
+    </section>
+
+    <section class="closer wrap" aria-labelledby="closer-title" data-reveal>
+      <p class="eyebrow"><span>03 /</span> Primeiro passo</p>
+      <h2 id="closer-title">O próximo passo<br>é <em>seu.</em></h2>
+      <a class="button button-primary" href="./workspace.html">Abrir o TaskFlow <span aria-hidden="true">↗</span></a>
+    </section>
+  </main>
+  <footer class="foot wrap">
+    <a class="wordmark" href="./"><img src="./mark.svg" width="30" height="30" alt="">TaskFlow<span>.</span></a>
+    <span>Painel para a API TaskFlow</span>
+    <a href="/docs">Referência da API</a>
+  </footer>
+</body>
+</html>
