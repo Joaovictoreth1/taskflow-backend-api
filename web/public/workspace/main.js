@@ -294,6 +294,7 @@ function selectProject(project) {
 function renderTaskPage() {
   const data = state.taskData;
   const region = $('#tasks');
+  const active = document.activeElement?.closest('#tasks .task-link');
   const count = $('#task-count');
   if (!data) return;
   count.textContent = data.total === 1 ? '1 tarefa' : data.total + ' tarefas';
@@ -308,18 +309,21 @@ function renderTaskPage() {
       filtered ? 'Remova filtros para ver mais resultados.' : 'Selecione um projeto ou crie uma tarefa no projeto atual.',
       filtered ? button('Limpar filtros', resetTaskFilters, 'outline') : null,
     ));
+  if (active) (document.getElementById(active.id) ?? $('#tasks-title')).focus();
   $('#task-pagination').replaceChildren(pagination(data, refreshTasks, 'Páginas de tarefas') ?? '');
 }
 
-async function refreshTasks(page = state.taskPage, focus = false) {
+async function refreshTasks(page = state.taskPage, focus = false, keepVisible = false) {
   const job = jobs.tasks.begin();
   state.taskPage = page;
   state.taskData = null;
   const region = $('#tasks');
-  $('#task-count').textContent = '';
   $('#export-page').hidden = true;
-  $('#task-pagination').replaceChildren();
-  region.replaceChildren(loading('Carregando tarefas…'));
+  if (!keepVisible) {
+    $('#task-count').textContent = '';
+    $('#task-pagination').replaceChildren();
+    region.replaceChildren(loading('Carregando tarefas…'));
+  }
   try {
     const data = await state.provider.tasks({
       ...state.filters,
@@ -327,13 +331,20 @@ async function refreshTasks(page = state.taskPage, focus = false) {
       page,
     }, job.signal);
     if (!job.current()) return;
-    if (page > Math.max(1, data.pages)) return refreshTasks(Math.max(1, data.pages), focus);
+    if (page > Math.max(1, data.pages)) return refreshTasks(Math.max(1, data.pages), focus, keepVisible);
     state.taskData = data;
     renderTaskPage();
     updateLocation();
     if (focus) $('#tasks-title').focus();
   } catch (error) {
-    if (job.current()) region.replaceChildren(queryFailure(error, () => refreshTasks(page)));
+    if (job.current()) {
+      const hadTaskFocus = document.activeElement?.matches('#tasks .task-link');
+      region.replaceChildren(queryFailure(error, () => refreshTasks(page)));
+      $('#task-count').textContent = '';
+      $('#export-page').hidden = true;
+      $('#task-pagination').replaceChildren();
+      if (hadTaskFocus) $('#tasks-title').focus();
+    }
   }
 }
 
@@ -444,7 +455,7 @@ const taskDialog = createTaskDialog({
   user: () => state.user,
   onChange(message) {
     if (message) notice(message);
-    refreshTasks();
+    refreshTasks(state.taskPage, false, true);
     refreshSummary();
     refreshProjects();
     refreshSelection();

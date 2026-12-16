@@ -9,15 +9,15 @@ async function violations(page) {
   return result.violations.map(({ id, nodes }) => ({ id, targets: nodes.map((node) => node.target) }));
 }
 
-async function doubleComputedText(page) {
-  await page.evaluate(() => {
-    const elements = [...document.body.querySelectorAll('*')];
+async function doubleComputedText(page, includeDocument = false) {
+  await page.evaluate((wholeDocument) => {
+    const elements = [...document.querySelectorAll(wholeDocument ? 'html, body, body *' : 'body *')];
     for (const element of elements) element.style.removeProperty('font-size');
     const sizes = elements.map((element) => Number.parseFloat(getComputedStyle(element).fontSize));
     for (const [index, element] of elements.entries()) {
       element.style.fontSize = sizes[index] * 2 + 'px';
     }
-  });
+  }, includeDocument);
 }
 
 test('landing loads the local scene lazily and publishes all links and content without motion', async ({ page }) => {
@@ -76,14 +76,20 @@ test('keyboard navigation shows skip focus, scopes the modal and returns focus o
   await expect(trigger).toBeFocused();
 });
 
-test('360px with each rendered font doubled fits the landing, filters, board and task editor', async ({ page }) => {
+test('360px with full-document text doubled fits the landing and workflow heading', async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 800 });
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.goto('/web/');
-  await doubleComputedText(page);
+  await doubleComputedText(page, true);
   await expectNoHorizontalOverflow(page);
   await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+  await page.getByRole('heading', { name: 'Cada entrega tem um caminho.' }).scrollIntoViewIfNeeded();
+  await expectNoHorizontalOverflow(page);
+});
 
+test('360px with each rendered font doubled fits the filters, board and task editor', async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 800 });
+  await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.route('**/health', (route) => route.abort());
   await visitWorkspace(page, 'Demonstração offline');
   await page.getByRole('button', { name: 'Quadro' }).click();

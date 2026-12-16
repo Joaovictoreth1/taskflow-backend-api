@@ -167,7 +167,7 @@ test('API validation rejects an invalid login without switching to demo', async 
   await dialog.getByLabel('Usuário ou e-mail').fill('nonexistent-browser');
   await dialog.getByLabel('Senha').fill('test-only-password');
   await dialog.getByRole('button', { name: 'Entrar', exact: true }).click();
-  await expect(dialog.getByRole('alert')).toHaveText('Invalid username/email or password');
+  await expect(dialog.getByRole('alert')).toHaveText('Usuário, e-mail ou senha inválidos.');
   await expect(page.locator('#mode')).toHaveText('API conectada');
   await dialog.getByRole('button', { name: 'Fechar' }).click();
   await expect(account).toBeFocused();

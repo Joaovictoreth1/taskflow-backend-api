@@ -19,20 +19,46 @@ const errorText = {
   429: 'Há muitas solicitações. Aguarde um momento e tente novamente.',
 };
 
+const detailText = new Map([
+  ['Username already taken', 'Esse nome de usuário já está em uso.'],
+  ['Email already registered', 'Esse e-mail já está cadastrado.'],
+  ['Username and password are required', 'Informe o usuário e a senha.'],
+  ['Invalid username/email or password', 'Usuário, e-mail ou senha inválidos.'],
+  ['User account is deactivated', 'Esta conta está desativada.'],
+  ['Inactive user account', 'Esta conta está desativada.'],
+  ['Email already in use', 'Esse e-mail já está em uso.'],
+  ['Incorrect old password', 'A senha atual está incorreta.'],
+  ['Tag already exists', 'Essa etiqueta já existe.'],
+]);
+
+function fieldMessage(item) {
+  switch (item.type) {
+    case 'missing': return 'Preencha este campo.';
+    case 'string_too_short':
+      if (Number.isInteger(item.ctx?.min_length)) return 'Use pelo menos ' + item.ctx.min_length + ' caracteres.';
+      break;
+    case 'string_too_long':
+      if (Number.isInteger(item.ctx?.max_length)) return 'Use no máximo ' + item.ctx.max_length + ' caracteres.';
+      break;
+    case 'int_parsing':
+    case 'int_type': return 'Informe um número inteiro.';
+  }
+  return 'Confira o valor deste campo.';
+}
+
 function failure(status, data) {
   const detail = data?.detail;
   const fields = {};
   if (Array.isArray(detail)) {
     for (const item of detail) {
-      const key = item.loc?.at(-1);
-      if (typeof key === 'string' && typeof item.msg === 'string' && !Object.hasOwn(Object.prototype, key)) {
-        fields[key] = item.msg;
+      const key = Array.isArray(item?.loc) && item.loc.length > 1 ? item.loc.at(-1) : null;
+      if (typeof key === 'string' && !Object.hasOwn(Object.prototype, key)) {
+        fields[key] = fieldMessage(item);
       }
     }
   }
-  const message = typeof detail === 'string' && status < 500 && status !== 429
-    ? detail
-    : errorText[status] ?? 'A API não conseguiu concluir esta ação.';
+  const known = status >= 400 && status < 500 && status !== 429 ? detailText.get(detail) : undefined;
+  const message = known ?? errorText[status] ?? 'A API não conseguiu concluir esta ação.';
   return new ApiError(message, { status, fields });
 }
 

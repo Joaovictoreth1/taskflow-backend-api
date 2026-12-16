@@ -34,6 +34,7 @@
   letter-spacing: -.091em;
   line-height: .96;
   color: var(--text);
+  overflow-wrap: anywhere;
 }
 .hero h1 {
   font-size: clamp(2.6rem, 7.4vw, 7rem);

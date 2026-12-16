@@ -150,8 +150,9 @@ export function createDialog() {
   });
   element.addEventListener('close', () => {
     body.replaceChildren();
-    if (returnFocus?.isConnected && !returnFocus.hidden) returnFocus.focus();
-    else $('#tasks-title').focus();
+    const opener = returnFocus?.isConnected ? returnFocus : document.getElementById(returnFocus?.id);
+    opener?.focus();
+    if (!opener || document.activeElement !== opener) $('#tasks-title').focus();
     returnFocus = null;
   });
 

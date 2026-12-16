@@ -79,7 +79,7 @@ function taskCard(task, user, onOpen) {
       badge(PRIORITIES[task.priority], 'priority-' + task.priority),
     ),
     node('h3', {},
-      node('button', { class: 'task-link', type: 'button', onclick: () => onOpen(task.id) }, task.title),
+      node('button', { id: 'open-task-' + task.id, class: 'task-link', type: 'button', onclick: () => onOpen(task.id) }, task.title),
     ),
     task.description && node('p', { class: 'card-description' }, task.description),
     node('div', { class: 'badge-list' },

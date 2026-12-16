@@ -42,7 +42,7 @@ test('password confirmation never sends mismatched credentials and accepts the n
   expect(passwordCalls).toEqual(['POST']);
   await page.getByRole('button', { name: 'Entrar', exact: true }).click();
   await login(oldPassword);
-  await expect(dialog.getByRole('alert')).toHaveText('Invalid username/email or password');
+  await expect(dialog.getByRole('alert')).toHaveText('Usuário, e-mail ou senha inválidos.');
   await login(newPassword);
   await expect(page.getByRole('button', { name: 'Conta: ' + username })).toBeVisible();
 });

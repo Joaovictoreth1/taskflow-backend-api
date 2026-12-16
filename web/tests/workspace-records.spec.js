@@ -64,8 +64,36 @@ test('the API retains an unassigned task after its assignee is cleared', async (
   await expect(detail.getByText('Sem responsável', { exact: true })).toBeVisible();
   await detail.getByRole('button', { name: 'Fechar' }).click();
   await expect(page.getByText('Nenhuma tarefa corresponde aos filtros')).toBeVisible();
+  await expect(page.locator('#tasks-title')).toBeFocused();
   await page.getByRole('button', { name: 'Limpar filtros', exact: true }).click();
   await expect(hit).toBeVisible();
+});
+
+test('closing an updated task restores focus to its renamed opener across a slow refresh', async ({ page, request }) => {
+  const project = await apiPost(request, '/projects', { name: 'Projeto de foco' });
+  await apiPost(request, '/projects/' + project.id + '/tasks', { title: 'Antes da edição' });
+  await visitWorkspace(page);
+  await page.getByRole('button', { name: /Projeto de foco/ }).click();
+  const opener = page.getByRole('button', { name: 'Antes da edição', exact: true });
+  await opener.click();
+  const detail = modal(page);
+  await detail.getByRole('button', { name: 'Editar tarefa' }).click();
+  await detail.getByLabel('Título', { exact: true }).fill('Depois da edição');
+  let release;
+  const hold = new Promise((resolve) => { release = resolve; });
+  await page.route('**/tasks?*', async (route) => {
+    await hold;
+    await route.continue();
+  });
+  try {
+    await detail.getByRole('button', { name: 'Salvar tarefa' }).click();
+    await expect(detail.getByRole('heading', { name: 'Depois da edição' })).toBeVisible();
+    await detail.getByRole('button', { name: 'Fechar' }).click();
+    await expect(opener).toBeFocused();
+  } finally {
+    release();
+  }
+  await expect(page.getByRole('button', { name: 'Depois da edição', exact: true })).toBeFocused();
 });
 
 test('user-generated long words and descriptions do not expand the workspace or detail dialog', async ({ page, request }) => {

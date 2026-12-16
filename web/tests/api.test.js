@@ -105,7 +105,8 @@ test('the read and write methods use FastAPI paths and resource relationships', 
 
 test('validation errors preserve field names without overwriting inherited keys', async () => {
   const api = createApi(fixture(() => object({ detail: [
-    { loc: ['body', 'title'], msg: 'Field required' },
+    { loc: ['body', 'title'], msg: 'Field required', type: 'missing' },
+    { loc: ['body', 'description'], msg: 'String too long', type: 'string_too_long', ctx: { max_length: 20 } },
     { loc: ['body', '__proto__'], msg: 'Not a field' },
     { loc: ['body', 'constructor'], msg: 'Not a field' },
     { loc: ['body'], msg: 'Request body is missing' },
@@ -113,7 +114,7 @@ test('validation errors preserve field names without overwriting inherited keys'
   await assert.rejects(api.saveTask(1, null, { description: 'nothing else' }), (error) => {
     assert.ok(error instanceof ApiError);
     assert.equal(error.status, 422);
-    assert.deepEqual(error.fields, { title: 'Field required', body: 'Request body is missing' });
+    assert.deepEqual(error.fields, { title: 'Preencha este campo.', description: 'Use no máximo 20 caracteres.' });
     assert.match(error.message, /Revise/);
     return true;
   });

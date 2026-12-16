@@ -10,6 +10,7 @@ function scheduleItem(task, user, onOpen, now) {
     node('div', { class: 'schedule-task' },
       node('span', { class: 'record-id' }, 'TF-' + task.id),
       node('button', {
+        id: 'open-task-' + task.id,
         class: 'task-link',
         type: 'button',
         onclick: () => onOpen(task.id),
