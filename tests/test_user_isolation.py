@@ -28,7 +28,7 @@ def workspace():
     project_url = f"/projects/{project.json()['id']}"
     task = client.post(
         f"{project_url}/tasks", headers=owner,
-        json={"title": "Private task", "assignee_id": viewer_id},
+        json={"title": "Private task", "assignee_id": viewer_id, "priority": "urgent", "due_date": "2000-01-01T00:00:00Z"},
     )
     assert task.status_code == 201
     task_url = f"/tasks/{task.json()['id']}"
@@ -72,6 +72,8 @@ def test_private_resources_are_excluded_from_lists_and_analytics(workspace):
             assert response["total"] == len(response["items"]) == total
         analytics = client.get("/analytics/overview", headers=headers).json()
         assert analytics["total_projects"] == analytics["total_tasks"] == total
+        assert analytics["overdue_tasks"] == total
+        assert analytics["tasks_by_priority"]["urgent"] == total
     assert client.get("/tasks/my-tasks", headers=workspace.viewer).json()["total"] == 0
 
 

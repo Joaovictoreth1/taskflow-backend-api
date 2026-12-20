@@ -226,6 +226,13 @@ class TaskUpdate(BaseModel):
     due_date: Optional[datetime] = None
     assignee_id: Optional[int] = None
 
+    @field_validator("title", "description", "status", "priority")
+    @classmethod
+    def reject_explicit_null(cls, value: Optional[str]) -> str:
+        if value is None:
+            raise ValueError("Field cannot be null")
+        return value
+
     @field_validator("status")
     @classmethod
     def validate_status(cls, v: Optional[str]) -> Optional[str]:

@@ -51,6 +51,21 @@ class TestTaskPriorityAndDueDate:
         )
         assert resp.status_code == 422
 
+    def test_due_date_offsets_are_preserved_as_utc_on_create_and_update(self):
+        created = client.post(
+            f"/projects/{self.project_id}/tasks",
+            json={"title": "Time zone test", "due_date": "2026-11-20T23:00:00-03:00"},
+        )
+        assert created.status_code == 201
+        assert created.json()["due_date"] == "2026-11-21T02:00:00"
+
+        updated = client.patch(
+            f"/tasks/{created.json()['id']}",
+            json={"due_date": "2026-11-21T01:00:00+05:00"},
+        )
+        assert updated.status_code == 200
+        assert updated.json()["due_date"] == "2026-11-20T20:00:00"
+
     def test_clear_task_due_date(self):
         task_resp = client.post(
             f"/projects/{self.project_id}/tasks",
@@ -80,6 +95,20 @@ class TestTaskPriorityAndDueDate:
         data = update_resp.json()
         assert data["priority"] == "high"
         assert data["status"] == "in_progress"
+
+    @pytest.mark.parametrize("field", ["title", "description", "status", "priority"])
+    def test_update_task_rejects_null_for_required_fields(self, field):
+        created = client.post(
+            f"/projects/{self.project_id}/tasks",
+            json={"title": "Keep existing values"},
+        )
+        assert created.status_code == 201
+        path = f"/tasks/{created.json()['id']}"
+
+        response = client.patch(path, json={field: None})
+        assert response.status_code == 422
+        assert response.json()["detail"][0]["loc"] == ["body", field]
+        assert client.get(path).json()[field] == created.json()[field]
 
 
 class TestTaskFilteringAndPagination:
@@ -140,6 +169,12 @@ class TestTaskFilteringAndPagination:
         assert data["total"] == 2
         for item in data["items"]:
             assert item["priority"] == "urgent"
+
+    @pytest.mark.parametrize("field", ["status", "priority"])
+    def test_filter_tasks_rejects_unknown_values(self, field):
+        response = client.get("/tasks", params={field: "invalid"})
+        assert response.status_code == 422
+        assert response.json()["detail"][0]["loc"] == ["query", field]
 
     def test_filter_tasks_by_project_id(self):
         resp = client.get(f"/tasks?project_id={self.p_b_id}")

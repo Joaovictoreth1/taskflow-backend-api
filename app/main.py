@@ -1,10 +1,12 @@
 """FastAPI application with CORS, Rate Limiting, JWT Auth, and Relational CRUD."""
 
 from math import ceil
+from pathlib import Path
 from typing import Optional
 from fastapi import FastAPI, Depends, HTTPException, Query, Request, Response, status
 from fastapi.security import OAuth2PasswordRequestForm
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.staticfiles import StaticFiles
 from sqlalchemy.orm import Session
 from slowapi import Limiter, _rate_limit_exceeded_handler
 from slowapi.util import get_remote_address
@@ -55,6 +57,7 @@ app = FastAPI(
 
 app.state.limiter = limiter
 app.add_exception_handler(RateLimitExceeded, _rate_limit_exceeded_handler)
+app.mount("/web", StaticFiles(directory=Path(__file__).resolve().parents[1] / "web" / "public", html=True), name="web")
 
 # ── CORS ─────────────────────────────────────────────────────────────────────
 app.add_middleware(
@@ -471,8 +474,8 @@ def list_my_tasks(
     request: Request,
     page: int = Query(1, ge=1, description="Page number"),
     size: int = Query(10, ge=1, le=100, description="Items per page"),
-    status: Optional[str] = Query(None, description="Filter by status"),
-    priority: Optional[str] = Query(None, description="Filter by priority"),
+    status: Optional[models.TaskStatus] = Query(None, description="Filter by status"),
+    priority: Optional[models.TaskPriority] = Query(None, description="Filter by priority"),
     current_user: models.User = Depends(get_current_active_user),
     db: Session = Depends(get_db),
 ):
@@ -509,8 +512,8 @@ def list_all_tasks(
     size: int = Query(10, ge=1, le=100, description="Items per page"),
     project_id: Optional[int] = Query(None, description="Filter by project ID"),
     assignee_id: Optional[int] = Query(None, description="Filter by assignee user ID"),
-    status: Optional[str] = Query(None, description="Filter by status (todo, in_progress, done)"),
-    priority: Optional[str] = Query(None, description="Filter by priority (low, medium, high, urgent)"),
+    status: Optional[models.TaskStatus] = Query(None, description="Filter by status"),
+    priority: Optional[models.TaskPriority] = Query(None, description="Filter by priority"),
     search: Optional[str] = Query(None, description="Search in title or description"),
     tag: Optional[str] = Query(None, description="Filter by tag name"),
     viewer_id: int | None = Depends(get_viewer_id),

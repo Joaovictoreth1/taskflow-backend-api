@@ -63,7 +63,7 @@ taskflow-backend-api/
 ### Task Attributes
 - **Status:** `todo` (default), `in_progress`, `done`
 - **Priority:** `low`, `medium` (default), `high`, `urgent`
-- **Due Date:** Optional ISO 8601 datetime (`due_date`)
+- **Due Date:** Optional ISO 8601 datetime (`due_date`). An explicit offset is converted to UTC; values without an offset are treated as UTC. Send `null` in a task PATCH to clear the deadline.
 
 ---
 
@@ -115,6 +115,57 @@ uvicorn app.main:app --reload --port 8000
 
 ---
 
+## Painel web TaskFlow
+
+Depois de instalar `requirements.txt` e configurar o banco conforme o Quickstart,
+inicie o FastAPI e abra **<http://localhost:8000/web/>**. Não é necessário Node.js
+para rodar o painel: o FastAPI serve HTML, CSS e JavaScript locais em `/web/`.
+A API e a documentação continuam em `/` e `/docs`.
+
+- Crie e edite projetos, selecione um projeto para incluir tarefas e abra uma tarefa
+  para editar o status, a prioridade e o prazo ou comentar e gerenciar etiquetas.
+- Use os filtros pelo título ou descrição, status, prioridade, etiqueta e ID de
+  responsável. A lista, o quadro e a agenda de prazos mostram a mesma página de
+  resultados. A URL conserva a seleção e os filtros, mas não inclui credenciais.
+  Os indicadores permitem consultar a distribuição global por prioridade e status.
+- Crie uma conta ou entre na sua conta da API local para atribuir tarefas a si
+  mesmo, usar **Minhas tarefas** e identificar seus comentários. O token fica
+  somente em memória; recarregar a página encerra a sessão do painel. No menu
+  da conta, você pode atualizar o e-mail ou alterar a senha.
+- A API não tem um diretório de usuários. Para atribuir a outra pessoa, use o
+  ID de uma conta existente. O painel não modifica as permissões da API.
+- O prazo escolhido vale até o fim da data em UTC. O CSV exporta a página
+  atual, não todos os resultados.
+
+Se a API estiver indisponível, o painel mostra **Demonstração offline** e usa
+dados de exemplo, separados dos dados reais. As alterações da demo ficam no
+navegador, nunca são sincronizadas e não exigem credenciais. **Reconectar API**
+volta ao servidor quando a sondagem de saúde responde. Para testar a demo sem
+FastAPI, rode `python -m http.server 8000 --directory web/public` na raiz (com
+a porta livre) e abra <http://localhost:8000/>. Uma aba já aberta também
+permite verificar a conexão e trocar para a demo se o servidor parar.
+
+### Validação do painel
+
+Com Node.js 24 e as dependências Python instaladas, a partir de `web/`:
+
+```bash
+npm ci
+npx playwright install chromium
+npm run check
+npm test
+npm run test:e2e
+```
+
+O Playwright inicia o FastAPI em `127.0.0.1:8317` com um banco SQLite descartável;
+se o Python do ambiente virtual não estiver no PATH, defina
+`TASKFLOW_PYTHON=../.venv/bin/python`. Para medir o Lighthouse mobile, com
+o FastAPI iniciado e Chrome/Chromium instalado:
+
+```bash
+npm run lighthouse -- http://localhost:8000/web/ --only-categories=performance,accessibility --output=html --output-path=taskflow-lighthouse.html
+```
+
 ## 🐳 Docker & Docker Compose
 
 Run the complete production stack (FastAPI backend + PostgreSQL 16) with a single command:
@@ -129,11 +180,13 @@ The API will be available at `http://localhost:8000` with PostgreSQL connected o
 
 ## 🧪 Automated Testing
 
-The project includes **71 comprehensive integration tests** covering all endpoints, authentication flows, relational cascades, rate limit bypass in test mode, and pagination:
+The integration suite covers CRUD, authentication, relational cascades, and pagination. Install `requirements.txt`, then run the suite from the repository root with an isolated SQLite URL so application startup does not connect to a configured deployment database:
 
 ```bash
-pytest tests/ -v
+DATABASE_URL=sqlite:// python -m pytest tests/ -v
 ```
+
+Test fixtures use a separate in-memory SQLite database and reset its tables between tests. They disable request throttling so the CRUD and authentication tests are not affected by the rate limiter.
 
 ---
 
@@ -156,6 +209,7 @@ Projects created with a bearer token are private to their owner, including their
 
 ### Tasks & Filtering
 - `POST /projects/{id}/tasks` — Create task with status, priority, and due date
+- `GET /projects/{id}/tasks` — List tasks by ascending ID, with `skip` and `limit`
 - `GET /tasks` — Multi-criteria filter (`?status=done&priority=urgent&search=auth&page=1&size=10`)
 - `GET /tasks/{id}` — Get single task
 - `PATCH /tasks/{id}` — Update task status, priority, or due date

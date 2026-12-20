@@ -1,0 +1,23 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { createLatest } from '../public/workspace/latest.js';
+
+test('only the newest request may update its results', () => {
+  const jobs = createLatest();
+  const older = jobs.begin();
+  assert.equal(older.current(), true);
+  const newer = jobs.begin();
+  assert.equal(older.current(), false);
+  assert.equal(older.signal.aborted, true);
+  assert.equal(newer.current(), true);
+  assert.equal(newer.signal.aborted, false);
+});
+
+test('canceling a provider transition invalidates outstanding requests', () => {
+  const jobs = createLatest();
+  const waiting = jobs.begin();
+  jobs.cancel();
+  assert.equal(waiting.current(), false);
+  assert.equal(waiting.signal.aborted, true);
+  assert.equal(jobs.begin().current(), true);
+});

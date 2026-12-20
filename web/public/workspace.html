@@ -1,0 +1,156 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#0c100f">
+  <meta name="description" content="Painel TaskFlow para organizar projetos, tarefas, prazos, responsáveis e comentários.">
+  <title>Painel — TaskFlow</title>
+  <link rel="icon" href="./mark.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="./styles/workspace.css">
+  <script type="module" src="./workspace/main.js"></script>
+</head>
+<body>
+  <a class="skip-link" href="#main">Pular para o painel</a>
+  <header class="workspace-header">
+    <div class="workspace-wrap header-line">
+      <a class="wordmark" href="./" aria-label="TaskFlow, início">
+        <img src="./mark.svg" width="36" height="36" alt="">TaskFlow<span>.</span>
+      </a>
+      <div class="session">
+        <button class="button button-outline" type="button" id="account" disabled aria-hidden="true">Entrar</button>
+        <a class="button button-quiet" href="./">Visão geral</a>
+      </div>
+    </div>
+  </header>
+  <main class="workspace-wrap" id="main" tabindex="-1">
+    <div class="workspace-intro">
+      <div>
+        <p class="eyebrow"><span>TF /</span> Espaço de trabalho</p>
+        <h1>Painel de <em>projetos.</em></h1>
+      </div>
+      <div class="environment" id="environment" data-mode="checking">
+        <div class="environment-title"><span class="signal" aria-hidden="true"></span> <strong id="mode" role="status">Verificando a API</strong></div>
+        <p id="mode-note">As alterações são guardadas apenas no ambiente em uso.</p>
+        <button class="button button-quiet" type="button" id="connection" hidden>Reconectar API</button>
+      </div>
+    </div>
+
+    <noscript><p class="message">O painel precisa de JavaScript. Você pode consultar a <a href="/docs">documentação da API</a> ou <a href="./">voltar ao início</a>.</p></noscript>
+    <div class="notice" id="notice" role="status" aria-live="polite" aria-atomic="true"></div>
+
+    <section class="overview" aria-labelledby="summary-title" id="overview" aria-busy="true">
+      <div class="region-head">
+        <h2 id="summary-title">Visão do espaço</h2>
+        <button class="button button-quiet" id="refresh" type="button" disabled>Atualizar dados</button>
+      </div>
+      <div id="summary">
+        <div class="metrics skeleton-metrics" aria-hidden="true">
+          <div class="metric"><span>Projetos</span><strong>—</strong><span>Espaços cadastrados</span></div>
+          <div class="metric"><span>Tarefas</span><strong>—</strong><span>Em andamento</span></div>
+          <div class="metric"><span>Conclusão</span><strong>—</strong><span>Tarefas concluídas</span></div>
+          <div class="metric"><span>Atrasadas</span><strong>—</strong><span>Ainda não concluídas</span></div>
+        </div>
+      </div>
+      <details id="distribution" hidden>
+        <summary>Distribuição do trabalho</summary>
+        <div id="insights"></div>
+      </details>
+    </section>
+
+    <div class="workspace-grid" id="workspace" hidden>
+      <section class="panel project-panel" aria-labelledby="projects-title">
+        <div class="region-head">
+          <h2 id="projects-title" tabindex="-1">Projetos</h2>
+          <button class="button button-primary" id="new-project" type="button">Novo projeto</button>
+        </div>
+        <form class="project-search" id="project-search" role="search" aria-label="Pesquisar projetos">
+          <label for="project-query">Nome do projeto</label>
+          <div class="input-action">
+            <input type="search" id="project-query" name="search" maxlength="200">
+            <button class="button button-outline" type="submit">Buscar</button>
+          </div>
+        </form>
+        <div class="result" id="projects"></div>
+        <div id="project-pagination"></div>
+      </section>
+
+      <section class="panel task-panel" aria-labelledby="tasks-title">
+        <div class="region-head task-heading">
+          <div>
+            <p class="eyebrow" id="task-context"><span>01 /</span> Fila de trabalho</p>
+            <h2 id="tasks-title" tabindex="-1">Tarefas</h2>
+          </div>
+          <button class="button button-primary" id="new-task" type="button" hidden>Nova tarefa</button>
+        </div>
+        <div id="project-details" hidden></div>
+        <details class="filters" id="filter-panel" open>
+          <summary>Filtros de tarefas</summary>
+          <form class="filter-form" id="task-filters">
+            <div class="filter-grid">
+              <label class="field">Título ou descrição
+                <input type="search" name="search" maxlength="300" placeholder="Ex.: revisão">
+              </label>
+              <label class="field">Status
+                <select name="status">
+                  <option value="">Todos</option>
+                  <option value="todo">A fazer</option>
+                  <option value="in_progress">Em andamento</option>
+                  <option value="done">Concluída</option>
+                </select>
+              </label>
+              <label class="field">Prioridade
+                <select name="priority">
+                  <option value="">Todas</option>
+                  <option value="low">Baixa</option>
+                  <option value="medium">Média</option>
+                  <option value="high">Alta</option>
+                  <option value="urgent">Urgente</option>
+                </select>
+              </label>
+              <label class="field">ID do responsável
+                <input type="text" name="assignee_id" inputmode="numeric" pattern="[0-9]+" maxlength="15" placeholder="Ex.: 1">
+              </label>
+              <label class="field">Etiqueta
+                <select name="tag" id="tag-filter"><option value="">Todas</option></select>
+              </label>
+            </div>
+            <div class="form-actions">
+              <button class="button button-outline" type="submit">Aplicar filtros</button>
+              <button class="button button-quiet" id="clear-filters" type="button">Limpar</button>
+              <button class="button button-quiet" id="owner-filter" type="button" hidden>Minhas tarefas</button>
+            </div>
+          </form>
+        </details>
+        <div class="task-tools">
+          <p id="task-count" aria-live="polite"></p>
+          <div class="form-actions">
+            <div class="segments" role="group" aria-label="Disposição de tarefas">
+              <button class="button" id="list-view" type="button" aria-pressed="true">Lista</button>
+              <button class="button" id="board-view" type="button" aria-pressed="false">Quadro</button>
+              <button class="button" id="schedule-view" type="button" aria-pressed="false">Prazos</button>
+            </div>
+            <button class="button button-quiet" id="export-page" type="button" hidden>Baixar página CSV</button>
+          </div>
+        </div>
+        <div class="result" id="tasks"></div>
+        <div id="task-pagination"></div>
+      </section>
+    </div>
+  </main>
+
+  <dialog id="dialog" class="dialog" aria-labelledby="dialog-title">
+    <div class="dialog-head">
+      <h2 id="dialog-title" tabindex="-1"></h2>
+      <button class="button button-outline" type="button" id="dialog-close">Fechar</button>
+    </div>
+    <div id="dialog-body"></div>
+  </dialog>
+
+  <footer class="workspace-wrap workspace-foot" id="workspace-footer" hidden>
+    <a href="./">TaskFlow</a>
+    <p>Não informe credenciais reais na demonstração.</p>
+    <a href="/docs">Documentação da API</a>
+  </footer>
+</body>
+</html>

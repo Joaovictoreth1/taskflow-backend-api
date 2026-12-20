@@ -276,6 +276,20 @@ class TestTasks:
         assert response.status_code == 200
         assert len(response.json()) == 2
 
+    def test_project_task_pages_follow_creation_order(self):
+        project_id = self._create_project()
+        first = self._create_task(project_id, "Zulu").json()["id"]
+        other_project_id = self._create_project()
+        self._create_task(other_project_id, "Unrelated")
+        second = self._create_task(project_id, "Alpha").json()["id"]
+        path = f"/projects/{project_id}/tasks"
+
+        for skip, expected in enumerate([first, second]):
+            response = client.get(path, params={"skip": skip, "limit": 1})
+            assert response.status_code == 200
+            assert [task["id"] for task in response.json()] == [expected]
+        assert client.get(path, params={"skip": 2, "limit": 1}).json() == []
+
     def test_get_task(self):
         project_id = self._create_project()
         task_resp = self._create_task(project_id)
