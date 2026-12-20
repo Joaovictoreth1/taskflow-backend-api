@@ -1,0 +1,100 @@
+.schedule {
+  display: grid;
+  gap: .8rem;
+}
+
+.schedule-note {
+  color: var(--muted);
+  font-size: .92rem;
+}
+
+.schedule-range {
+  display: grid;
+  gap: .45rem;
+  padding: .7rem;
+  border: 1px solid var(--line);
+  border-inline-start-width: 3px;
+  border-radius: .55rem;
+  background: #151c16;
+}
+
+.schedule-range.range-today {
+  border-inline-start-color: var(--signal);
+}
+
+.schedule-range.range-past {
+  border-inline-start-color: var(--warm);
+}
+
+.schedule-range h3,
+.schedule-day h4 {
+  margin: 0;
+  line-height: 1.25;
+}
+
+.schedule-range h3 {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: .5em;
+  font-size: 1.12rem;
+}
+
+.schedule-day {
+  display: grid;
+  grid-template-columns: minmax(0, .32fr) minmax(0, 1fr);
+  gap: .35rem .75rem;
+  padding-block: .55rem;
+  border-block-start: 1px solid var(--line);
+}
+
+.schedule-day h4 {
+  color: var(--quiet);
+  font-weight: 600;
+  align-self: start;
+}
+
+.schedule-day:not(:has(h4)) {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.schedule-items {
+  display: grid;
+  gap: .4rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  min-inline-size: 0;
+}
+
+.schedule-item {
+  display: flex;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: .4rem;
+  align-items: center;
+  min-inline-size: 0;
+  padding: .45rem;
+  border: 1px solid var(--line);
+  border-radius: .35rem;
+  background: var(--panel-raised);
+}
+
+.schedule-task {
+  display: grid;
+  min-inline-size: 0;
+}
+
+.schedule-task .task-link {
+  font-weight: 650;
+}
+
+.schedule-meta {
+  min-inline-size: 0;
+}
+
+@media (max-width: 760px) {
+  .schedule-day {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

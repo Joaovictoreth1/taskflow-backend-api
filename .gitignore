@@ -37,3 +37,7 @@ htmlcov/
 .coverage.*
 .pytest_cache/
 
+# Web tooling
+node_modules/
+playwright-report/
+test-results/

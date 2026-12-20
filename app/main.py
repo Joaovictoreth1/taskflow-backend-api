@@ -1,10 +1,12 @@
 """FastAPI application with CORS, Rate Limiting, JWT Auth, and Relational CRUD."""
 
 from math import ceil
+from pathlib import Path
 from typing import Optional
 from fastapi import FastAPI, Depends, HTTPException, Query, Request, Response, status
 from fastapi.security import OAuth2PasswordRequestForm
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.staticfiles import StaticFiles
 from sqlalchemy.orm import Session
 from slowapi import Limiter, _rate_limit_exceeded_handler
 from slowapi.util import get_remote_address
@@ -52,6 +54,7 @@ app = FastAPI(
 
 app.state.limiter = limiter
 app.add_exception_handler(RateLimitExceeded, _rate_limit_exceeded_handler)
+app.mount("/web", StaticFiles(directory=Path(__file__).resolve().parents[1] / "web" / "public", html=True), name="web")
 
 # ── CORS ─────────────────────────────────────────────────────────────────────
 app.add_middleware(
