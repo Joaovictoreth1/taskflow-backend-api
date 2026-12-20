@@ -62,7 +62,15 @@ test('authenticates with FastAPI, assigns a task, posts a comment and filters th
   const taskId = taskResults.items[0].id;
   const userId = taskResults.items[0].assignee_id;
   expect(userId).toBeGreaterThan(0);
-  expect((await (await request.get('/tasks/' + taskId + '/comments')).json())[0]).toMatchObject({
+  const commentsPath = '/tasks/' + taskId + '/comments';
+  expect((await request.get(commentsPath)).status()).toBe(404);
+  const { access_token: token } = await apiPost(request, '/auth/login', {
+    username,
+    password: 'test-only-password',
+  });
+  const comments = await request.get(commentsPath, { headers: { Authorization: 'Bearer ' + token } });
+  expect(comments.ok()).toBe(true);
+  expect((await comments.json())[0]).toMatchObject({
     content: comment,
     author_name: username,
     user_id: userId,
