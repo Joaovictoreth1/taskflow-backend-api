@@ -5,7 +5,9 @@ export const WORKSPACE = '/web/workspace.html';
 export async function visitWorkspace(page, mode = 'API conectada') {
   await page.goto(WORKSPACE);
   await expect(page.locator('#mode')).toHaveText(mode);
-  await expect(page.getByRole('button', { name: 'Novo projeto' })).toBeVisible();
+  await expect(page.getByRole('button', {
+    name: mode === 'Demonstração offline' ? 'Novo projeto' : 'Entrar', exact: true,
+  })).toBeVisible();
 }
 
 export function modal(page) {
@@ -44,10 +46,35 @@ export async function changeFilters(page, values) {
   await filters.getByRole('button', { name: 'Aplicar filtros' }).click();
 }
 
-export async function apiPost(request, path, data) {
-  const response = await request.post(path, { data });
+export async function apiPost(request, path, data, options = {}) {
+  const response = await request.post(path, { ...options, data });
   expect(response.ok(), path + ' returned ' + response.status()).toBe(true);
   return response.json();
+}
+
+export async function ownerSession(request, credentials) {
+  const { access_token: token } = await apiPost(request, '/auth/login', credentials);
+  const headers = { Authorization: 'Bearer ' + token };
+  return {
+    credentials,
+    post: (path, data) => apiPost(request, path, data, { headers }),
+    get: (path) => request.get(path, { headers }),
+  };
+}
+
+export async function createOwner(request, username) {
+  const password = 'test-workspace-password';
+  await apiPost(request, '/auth/register', { username, password, email: username + '@example.test' });
+  return ownerSession(request, { username, password });
+}
+
+export async function enterOwner(page, { username, password }) {
+  await page.getByRole('button', { name: 'Entrar', exact: true }).click();
+  const form = modal(page);
+  await form.getByLabel('Usuário ou e-mail').fill(username);
+  await form.getByLabel('Senha', { exact: true }).fill(password);
+  await form.getByRole('button', { name: 'Entrar', exact: true }).click();
+  await expect(page.getByRole('button', { name: 'Conta: ' + username })).toBeVisible();
 }
 
 export async function expectNoHorizontalOverflow(page) {

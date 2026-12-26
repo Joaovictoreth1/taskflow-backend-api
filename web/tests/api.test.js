@@ -158,6 +158,19 @@ test('a response from an old session cannot invalidate a newer sign-in', async (
   assert.equal(expired, 0);
 });
 
+test('a pending private response is discarded after logout even if the next login returns the same token', async () => {
+  let complete;
+  const api = createApi({ fetcher: (url) => url === '/auth/login'
+    ? object({ access_token: 'same-token', user: { id: 1 } })
+    : new Promise((resolve) => { complete = resolve; }) });
+  await api.login({});
+  const pending = api.task(5);
+  api.logout();
+  await api.login({});
+  complete(object({ id: 5, title: 'Old task' }));
+  await assert.rejects(pending, { name: 'AbortError' });
+});
+
 test('failed writes are never retried and report that delivery is uncertain', async () => {
   const { calls, fetcher } = fixture(() => { throw new TypeError('Connection reset'); });
   const api = createApi({ fetcher });

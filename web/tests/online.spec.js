@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { apiPost, changeFilters, createProject, createTask, modal, visitWorkspace, WORKSPACE } from './browser-helpers.js';
+import { changeFilters, createOwner, createProject, createTask, enterOwner, modal, ownerSession, visitWorkspace, WORKSPACE } from './browser-helpers.js';
 
 test('authenticates with FastAPI, assigns a task, posts a comment and filters the API results', async ({ page, request }) => {
   const username = 'norte_browser';
@@ -62,7 +62,8 @@ test('authenticates with FastAPI, assigns a task, posts a comment and filters th
   const taskId = taskResults.items[0].id;
   const userId = taskResults.items[0].assignee_id;
   expect(userId).toBeGreaterThan(0);
-  expect((await (await request.get('/tasks/' + taskId + '/comments')).json())[0]).toMatchObject({
+  const owner = await ownerSession(request, { username, password: 'test-only-password' });
+  expect((await (await owner.get('/tasks/' + taskId + '/comments')).json())[0]).toMatchObject({
     content: comment,
     author_name: username,
     user_id: userId,
@@ -83,15 +84,24 @@ test('authenticates with FastAPI, assigns a task, posts a comment and filters th
   await expect(dialog.getByLabel('E-mail')).toHaveValue('browser-next@example.com');
   await dialog.getByRole('button', { name: 'Sair da conta' }).click();
   await expect(page.getByRole('button', { name: 'Entrar', exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: title, exact: true })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Novo projeto' })).toBeHidden();
+  const other = await createOwner(request, 'outra_conta');
+  await enterOwner(page, other.credentials);
+  await expect(page.getByRole('button', { name: 'Novo projeto' })).toBeVisible();
+  await expect(page.getByRole('button', { name: title, exact: true })).toHaveCount(0);
+  expect((await other.get('/tasks/' + taskId)).status()).toBe(404);
 });
 
 test('editing and deleting task records updates the real API without leaving stale cards', async ({ page, request }) => {
-  const project = await apiPost(request, '/projects', { name: 'Projeto para edição' });
-  const task = await apiPost(request, '/projects/' + project.id + '/tasks', {
+  const owner = await createOwner(request, 'edicao_browser');
+  const project = await owner.post('/projects', { name: 'Projeto para edição' });
+  const task = await owner.post('/projects/' + project.id + '/tasks', {
     title: 'Tarefa para atualizar',
     priority: 'urgent',
   });
   await visitWorkspace(page);
+  await enterOwner(page, owner.credentials);
   await page.getByRole('button', { name: 'Tarefa para atualizar', exact: true }).click();
   const dialog = modal(page);
   await dialog.getByRole('button', { name: 'Editar tarefa' }).click();
@@ -100,7 +110,7 @@ test('editing and deleting task records updates the real API without leaving sta
   await dialog.getByLabel('Prioridade').selectOption('low');
   await dialog.getByRole('button', { name: 'Salvar tarefa' }).click();
   await expect(dialog.getByRole('heading', { name: 'Tarefa atualizada pelo painel' })).toBeVisible();
-  expect(await (await request.get('/tasks/' + task.id)).json()).toMatchObject({
+  expect(await (await owner.get('/tasks/' + task.id)).json()).toMatchObject({
     title: 'Tarefa atualizada pelo painel', priority: 'low', status: 'done',
   });
 
@@ -110,7 +120,7 @@ test('editing and deleting task records updates the real API without leaving sta
   await dialog.getByRole('button', { name: 'Excluir tarefa', exact: true }).click();
   await dialog.getByRole('button', { name: 'Excluir tarefa', exact: true }).click();
   await expect(dialog).not.toBeVisible();
-  expect((await request.get('/tasks/' + task.id)).status()).toBe(404);
+  expect((await owner.get('/tasks/' + task.id)).status()).toBe(404);
   await expect(page.getByRole('button', { name: 'Tarefa atualizada pelo painel' })).toHaveCount(0);
 
   await page.getByRole('button', { name: /Projeto para edição/ }).click();
@@ -122,18 +132,20 @@ test('editing and deleting task records updates the real API without leaving sta
   await page.getByRole('button', { name: 'Excluir projeto' }).click();
   await dialog.getByRole('button', { name: 'Excluir definitivamente' }).click();
   await expect(page.locator('#notice')).toHaveText('Projeto excluído.');
-  expect((await request.get('/projects/' + project.id)).status()).toBe(404);
+  expect((await owner.get('/projects/' + project.id)).status()).toBe(404);
 });
 
 test('paginates filtered FastAPI task results and exports only the active page', async ({ page, request }) => {
-  const project = await apiPost(request, '/projects', { name: 'Projeto para paginação' });
+  const owner = await createOwner(request, 'paginacao_browser');
+  const project = await owner.post('/projects', { name: 'Projeto para paginação' });
   for (let index = 1; index <= 13; index++) {
-    await apiPost(request, '/projects/' + project.id + '/tasks', {
+    await owner.post('/projects/' + project.id + '/tasks', {
       title: 'Registro paginado ' + String(index).padStart(2, '0'),
     });
   }
 
   await visitWorkspace(page);
+  await enterOwner(page, owner.credentials);
   await page.getByRole('button', { name: /Projeto para paginação/ }).click();
   await expect(page.locator('#task-count')).toHaveText('13 tarefas');
   const navigation = page.getByRole('navigation', { name: 'Páginas de tarefas' });

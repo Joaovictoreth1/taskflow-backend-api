@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { createProject, createTask, modal, visitWorkspace, WORKSPACE } from './browser-helpers.js';
+import { createOwner, createProject, createTask, enterOwner, modal, visitWorkspace, WORKSPACE } from './browser-helpers.js';
 
 test('demo writes stay in the browser and never migrate to real data on reconnect', async ({ page, request }) => {
   const networkWrites = [];
@@ -39,13 +39,16 @@ test('demo writes stay in the browser and never migrate to real data on reconnec
   await expect(task).toHaveCount(0);
   expect(networkWrites).toEqual([]);
 
-  const results = await (await request.get('/projects/paginated?search=' + encodeURIComponent(project))).json();
+  const owner = await createOwner(request, 'offline_browser');
+  const results = await (await owner.get('/projects/paginated?search=' + encodeURIComponent(project))).json();
   expect(results.total).toBe(0);
 });
 
-test('an already-open workspace can verify an outage without retrying a write', async ({ page }) => {
+test('an already-open workspace can verify an outage without retrying a write', async ({ page, request }) => {
+  const owner = await createOwner(request, 'conexao_browser');
   await page.route('**/analytics/overview', (route) => route.abort());
   await visitWorkspace(page);
+  await enterOwner(page, owner.credentials);
   const overview = page.getByRole('region', { name: 'Visão do espaço' });
   await expect(overview.getByRole('alert')).toHaveText('Não foi possível receber uma resposta da API.');
   await overview.getByRole('button', { name: 'Verificar conexão' }).click();

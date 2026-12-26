@@ -52,10 +52,7 @@ function updateLocation() {
 }
 
 function onExpired() {
-  state.user = null;
-  syncIdentity();
-  renderTaskPage();
-  notice('Sua sessão terminou. Entre novamente para identificar suas ações.');
+  logout('Sua sessão terminou. Entre novamente para continuar.');
 }
 
 function syncIdentity() {
@@ -73,7 +70,9 @@ function showMode() {
   $('#environment').dataset.mode = state.mode;
   const [title, description] = labels[state.mode];
   $('#mode').textContent = title;
-  $('#mode-note').textContent = description;
+  $('#mode-note').textContent = state.mode === 'online' && !state.user
+    ? 'Entre para acessar seus projetos e tarefas.'
+    : description;
   $('#connection').hidden = state.mode !== 'offline';
   $('#workspace').hidden = !state.provider;
   $('#workspace-footer').hidden = !state.provider;
@@ -94,20 +93,20 @@ async function connect({ initial = false } = {}) {
       return;
     }
     await switchTo(reachable ? 'online' : 'offline', initial ? readNavigation(window.location.search) : null);
-    if (!initial) $('#tasks-title').focus();
+    if (!initial) (state.provider ? $('#tasks-title') : $('#account')).focus();
   } finally {
     reconnect.disabled = false;
     switching = false;
   }
 }
 
-async function switchTo(mode, navigation = null) {
+async function switchTo(mode, navigation = null, user = null) {
   for (const job of Object.values(jobs)) job.cancel();
-  api.logout();
+  if (!user) api.logout();
   state.mode = mode;
   if (mode === 'offline') demo ??= createDemo();
-  state.provider = mode === 'online' ? api : demo;
-  state.user = mode === 'offline' ? demo.user : null;
+  state.provider = mode === 'offline' ? demo : user ? api : null;
+  state.user = mode === 'offline' ? demo.user : user;
   state.project = null;
   state.projectSearch = navigation?.projectSearch ?? '';
   state.projectPage = navigation?.projectPage ?? 1;
@@ -116,6 +115,12 @@ async function switchTo(mode, navigation = null) {
   state.taskData = null;
   state.filters = navigation?.filters ?? clearFilters();
   state.tags = [];
+  for (const id of ['summary', 'insights', 'projects', 'project-pagination', 'tasks', 'task-pagination', 'task-count']) {
+    $('#' + id).replaceChildren();
+  }
+  $('#overview').removeAttribute('aria-busy');
+  $('#distribution').hidden = true;
+  $('#export-page').hidden = true;
   $('#project-search').reset();
   $('#task-filters').reset();
   $('#project-query').value = state.projectSearch;
@@ -124,10 +129,20 @@ async function switchTo(mode, navigation = null) {
     $('#task-filters').elements.namedItem(name).value = value;
   }
   changeView(navigation?.view ?? 'list', false);
+  updateContext();
+  showMode();
+  if (!state.provider) {
+    if (!navigation) updateLocation();
+    notice('');
+    return;
+  }
   if (navigation?.projectId) {
     try {
-      state.project = await state.provider.project(navigation.projectId);
+      const project = await state.provider.project(navigation.projectId);
+      if (user && state.user !== user) return;
+      state.project = project;
     } catch (error) {
+      if (user && state.user !== user) return;
       state.taskPage = 1;
       notice(error.status === 404 ? 'O projeto do link não existe.' : error.message);
     }
@@ -349,6 +364,7 @@ async function refreshTasks(page = state.taskPage, focus = false, keepVisible = 
 }
 
 function refresh() {
+  if (!state.provider) return;
   refreshSummary();
   refreshProjects();
   refreshTasks();
@@ -394,11 +410,11 @@ function openAuth(mode = 'login') {
       notice('Conta criada. Entre com seu usuário e senha.');
       return;
     }
-    state.user = await api.login(data);
+    const user = await api.login(data);
     dialog.close();
-    syncIdentity();
-    refresh();
-    notice('Sessão iniciada para ' + state.user.username + '.');
+    const navigation = readNavigation(window.location.search);
+    await switchTo('online', navigation, user);
+    if (state.user === user && !$('#notice').textContent) notice('Sessão iniciada para ' + user.username + '.');
   }, () => openAuth(mode === 'login' ? 'register' : 'login'), dialog.close));
 }
 
@@ -413,17 +429,9 @@ function openAccount() {
 }
 
 function logout(message) {
-  const previous = state.user;
-  api.logout();
-  state.user = null;
-  if (previous && state.filters.assignee_id === previous.id) {
-    state.filters.assignee_id = '';
-    $('#task-filters').elements.assignee_id.value = '';
-    state.taskPage = 1;
-  }
   dialog.close();
-  syncIdentity();
-  refresh();
+  void switchTo('online');
+  $('#account').focus();
   notice(message);
 }
 

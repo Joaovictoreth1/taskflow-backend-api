@@ -1,6 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test } from '@playwright/test';
-import { apiPost, modal, visitWorkspace, WORKSPACE } from './browser-helpers.js';
+import { apiPost, createOwner, enterOwner, modal, visitWorkspace, WORKSPACE } from './browser-helpers.js';
 
 test('password confirmation never sends mismatched credentials and accepts the new password after logout', async ({ page, request }) => {
   const username = 'password_browser';
@@ -47,7 +47,8 @@ test('password confirmation never sends mismatched credentials and accepts the n
   await expect(page.getByRole('button', { name: 'Conta: ' + username })).toBeVisible();
 });
 
-test('stale filter responses cannot overwrite the currently selected filter', async ({ page }) => {
+test('stale filter responses cannot overwrite the currently selected filter', async ({ page, request }) => {
+  const owner = await createOwner(request, 'filtros_browser');
   await page.route('**/health', (route) => route.fulfill({ json: { status: 'healthy' } }));
   let release;
   const delay = new Promise((resolve) => { release = resolve; });
@@ -74,6 +75,7 @@ test('stale filter responses cannot overwrite the currently selected filter', as
     }
   });
   await visitWorkspace(page);
+  await enterOwner(page, owner.credentials);
   await expect(page.getByRole('button', { name: 'Current response' })).toBeVisible();
   const filters = page.locator('#task-filters');
   await filters.getByLabel('Título ou descrição').fill('slow');

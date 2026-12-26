@@ -64,12 +64,19 @@ function failure(status, data) {
 
 export function createApi({ fetcher = globalThis.fetch, timeout = 10000, onExpired = () => {} } = {}) {
   let token = null;
+  let session = 0;
+
+  function logout() {
+    token = null;
+    session++;
+  }
 
   async function request(path, { method = 'GET', body, signal, authenticate = true, deadline = timeout } = {}) {
     const timer = AbortSignal.timeout(deadline);
     const headers = { Accept: 'application/json' };
     if (body !== undefined) headers['Content-Type'] = 'application/json';
     const authorization = authenticate ? token : null;
+    const requestSession = session;
     if (authorization) headers.Authorization = 'Bearer ' + authorization;
     let response;
     let data;
@@ -96,11 +103,14 @@ export function createApi({ fetcher = globalThis.fetch, timeout = 10000, onExpir
       throw new ApiError('Não foi possível receber uma resposta da API.' + uncertain, { cause });
     }
     if (!response.ok) {
-      if (response.status === 401 && authorization && authorization === token) {
-        token = null;
+      if (response.status === 401 && authorization && requestSession === session) {
+        logout();
         onExpired();
       }
       throw failure(response.status, data);
+    }
+    if (authorization && requestSession !== session) {
+      throw new DOMException('A sessão mudou enquanto a solicitação estava em andamento.', 'AbortError');
     }
     if (response.status === 204) return null;
     if (data === undefined) throw new ApiError('A origem não retornou uma resposta JSON da API.');
@@ -111,6 +121,7 @@ export function createApi({ fetcher = globalThis.fetch, timeout = 10000, onExpir
     const data = await request('/auth/login', { method: 'POST', body, authenticate: false });
     if (typeof data?.access_token !== 'string' || !data.user?.id) throw new ApiError('Sessão inválida.');
     token = data.access_token;
+    session++;
     return data.user;
   }
 
@@ -129,7 +140,7 @@ export function createApi({ fetcher = globalThis.fetch, timeout = 10000, onExpir
     },
     login,
     register: (body) => request('/auth/register', { method: 'POST', body, authenticate: false }),
-    logout: () => { token = null; },
+    logout,
     me: () => request('/auth/me'),
     updateEmail: (email) => write('/auth/me', 'PATCH', { email }),
     changePassword: (body) => write('/auth/change-password', 'POST', body),

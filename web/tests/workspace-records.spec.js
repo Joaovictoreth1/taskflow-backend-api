@@ -1,17 +1,19 @@
 import { expect, test } from '@playwright/test';
-import { apiPost, changeFilters, expectNoHorizontalOverflow, modal, visitWorkspace } from './browser-helpers.js';
+import { apiPost, changeFilters, createOwner, enterOwner, expectNoHorizontalOverflow, modal, visitWorkspace } from './browser-helpers.js';
 
 test('project search keeps the active server-side project filter across refresh and clears explicitly', async ({ page, request }) => {
-  const first = await apiPost(request, '/projects', {
+  const owner = await createOwner(request, 'inventario_browser');
+  const first = await owner.post('/projects', {
     name: 'Inventário Alfa', description: 'Primeira seleção de busca.',
   });
-  const second = await apiPost(request, '/projects', {
+  const second = await owner.post('/projects', {
     name: 'Inventário Beta', description: 'Segunda seleção de busca.',
   });
-  await apiPost(request, '/projects/' + first.id + '/tasks', { title: 'Organizar Alfa' });
-  await apiPost(request, '/projects/' + second.id + '/tasks', { title: 'Organizar Beta' });
+  await owner.post('/projects/' + first.id + '/tasks', { title: 'Organizar Alfa' });
+  await owner.post('/projects/' + second.id + '/tasks', { title: 'Organizar Beta' });
 
   await visitWorkspace(page);
+  await enterOwner(page, owner.credentials);
   const search = page.getByRole('search', { name: 'Pesquisar projetos' });
   await search.getByLabel('Nome do projeto').fill('Inventário Alfa');
   const fetched = page.waitForResponse((response) => {
@@ -42,12 +44,14 @@ test('the API retains an unassigned task after its assignee is cleared', async (
     email: 'assign@example.com',
     password: 'test-assignment-password',
   });
-  const project = await apiPost(request, '/projects', { name: 'Projeto para mudar responsável' });
-  const task = await apiPost(request, '/projects/' + project.id + '/tasks', {
+  const owner = await createOwner(request, 'responsavel_browser');
+  const project = await owner.post('/projects', { name: 'Projeto para mudar responsável' });
+  const task = await owner.post('/projects/' + project.id + '/tasks', {
     title: 'Tarefa com responsável que será removido',
     assignee_id: user.id,
   });
   await visitWorkspace(page);
+  await enterOwner(page, owner.credentials);
   await page.getByRole('button', { name: /Projeto para mudar responsável/ }).click();
   await changeFilters(page, { assignee: String(user.id) });
   const hit = page.getByRole('button', { name: task.title, exact: true });
@@ -70,9 +74,11 @@ test('the API retains an unassigned task after its assignee is cleared', async (
 });
 
 test('closing an updated task restores focus to its renamed opener across a slow refresh', async ({ page, request }) => {
-  const project = await apiPost(request, '/projects', { name: 'Projeto de foco' });
-  await apiPost(request, '/projects/' + project.id + '/tasks', { title: 'Antes da edição' });
+  const owner = await createOwner(request, 'foco_browser');
+  const project = await owner.post('/projects', { name: 'Projeto de foco' });
+  await owner.post('/projects/' + project.id + '/tasks', { title: 'Antes da edição' });
   await visitWorkspace(page);
+  await enterOwner(page, owner.credentials);
   await page.getByRole('button', { name: /Projeto de foco/ }).click();
   const opener = page.getByRole('button', { name: 'Antes da edição', exact: true });
   await opener.click();
@@ -99,10 +105,12 @@ test('closing an updated task restores focus to its renamed opener across a slow
 test('user-generated long words and descriptions do not expand the workspace or detail dialog', async ({ page, request }) => {
   const title = 'Contexto'.repeat(24);
   const description = 'Descrição'.repeat(90);
-  const project = await apiPost(request, '/projects', { name: 'Projeto de conteúdo longo', description });
-  await apiPost(request, '/projects/' + project.id + '/tasks', { title, description });
+  const owner = await createOwner(request, 'layout_browser');
+  const project = await owner.post('/projects', { name: 'Projeto de conteúdo longo', description });
+  await owner.post('/projects/' + project.id + '/tasks', { title, description });
   await page.setViewportSize({ width: 360, height: 800 });
   await visitWorkspace(page);
+  await enterOwner(page, owner.credentials);
   await page.getByRole('button', { name: /Projeto de conteúdo longo/ }).click();
   const hit = page.getByRole('button', { name: title, exact: true });
   await expect(hit).toBeVisible();
