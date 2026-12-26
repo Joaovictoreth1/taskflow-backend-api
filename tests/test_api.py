@@ -33,6 +33,8 @@ class TestHealth:
 # ══════════════════════════════════════════════════════════════════════════════
 
 class TestStudents:
+    pytestmark = pytest.mark.usefixtures("authenticate_owner")
+
     def _create_student(self, name="João Victor", email="joao@example.com"):
         return client.post("/students", json={"name": name, "email": email})
 
@@ -125,6 +127,8 @@ class TestStudents:
 # ══════════════════════════════════════════════════════════════════════════════
 
 class TestProfiles:
+    pytestmark = pytest.mark.usefixtures("authenticate_owner")
+
     def _create_student(self):
         resp = client.post("/students", json={"name": "Ana", "email": "ana@example.com"})
         return resp.json()["id"]
@@ -146,7 +150,7 @@ class TestProfiles:
 
     def test_create_profile_student_not_found(self):
         response = client.post("/students/999/profile", json={"bio": "X"})
-        assert response.status_code == 400
+        assert response.status_code == 404
 
     def test_update_profile(self):
         student_id = self._create_student()
@@ -175,6 +179,8 @@ class TestProfiles:
 # ══════════════════════════════════════════════════════════════════════════════
 
 class TestProjects:
+    pytestmark = pytest.mark.usefixtures("authenticate_owner")
+
     def _create_project(self, name="TaskFlow", description="A project management tool"):
         return client.post("/projects", json={"name": name, "description": description})
 
@@ -229,6 +235,8 @@ class TestProjects:
 # ══════════════════════════════════════════════════════════════════════════════
 
 class TestTasks:
+    pytestmark = pytest.mark.usefixtures("authenticate_owner")
+
     def _create_project(self):
         resp = client.post("/projects", json={"name": "My Project"})
         return resp.json()["id"]
@@ -338,4 +346,3 @@ class TestTasks:
         data = response.json()
         assert len(data["tasks"]) == 1
         assert data["tasks"][0]["title"] == "Nested task"
-

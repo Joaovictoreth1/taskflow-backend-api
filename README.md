@@ -102,10 +102,14 @@ Cole a chave gerada em `SECRET_KEY` no seu `.env`. Mantenha esse arquivo fora do
 
 ### 2. Database Migrations
 
+Em um banco existente já na revisão `204f57baebb7`, faça backup e execute a migração antes de iniciar a nova API. Exporte `DATABASE_URL` para a sessão que executa o Alembic.
+
 ```bash
 # Apply migrations to head
 alembic upgrade head
 ```
+
+Projetos legados sem proprietário, além de alunos e etiquetas anteriores à migração, ficam ocultos da API até revisão administrativa da titularidade. A migração preserva esses registros e não atribui donos automaticamente. Verifique os vínculos de etiquetas antes de reatribuir registros legados. Em banco local vazio, o startup da API cria o esquema atual.
 
 ### 3. Run Development Server
 
@@ -192,6 +196,8 @@ DATABASE_URL=sqlite:// python -m pytest tests/ -v
 Test fixtures use a separate in-memory SQLite database and reset its tables between tests. They disable request throttling so the CRUD and authentication tests are not affected by the rate limiter.
 
 Na exportação CSV, títulos e descrições que uma planilha poderia interpretar como fórmulas recebem um apóstrofo inicial. A API não altera o texto salvo.
+
+Projetos, tarefas, comentários, etiquetas, alunos, perfis, relatórios e exportações exigem `Authorization: Bearer <token>`. A API retorna **401** sem autenticação e **404** para IDs inexistentes ou de outra conta. Listagens, contagens e buscas mostram somente os recursos da conta autenticada. Tarefas e comentários herdam o dono do projeto; atribuir uma tarefa a outro usuário não concede acesso.
 
 ---
 

@@ -17,10 +17,7 @@ from slowapi.errors import RateLimitExceeded
 from app.database import engine, get_db, Base
 from app import crud, schemas, models
 from app.security import create_access_token
-from app.dependencies import (
-    get_current_active_user,
-    get_optional_user,
-)
+from app.dependencies import get_current_active_user
 
 # ── Create tables ────────────────────────────────────────────────────────────
 Base.metadata.create_all(bind=engine)
@@ -36,7 +33,7 @@ tags_metadata = [
     {"name": "Tasks", "description": "Task creation, priority levels, due dates, multi-field filtering, and status updates."},
     {"name": "Tags", "description": "Color-coded tags and labels for categorizing tasks."},
     {"name": "Task Comments", "description": "Collaboration comments and discussion threads on tasks."},
-    {"name": "Analytics", "description": "System-wide and project-specific KPIs, completion rates, and overdue metrics."},
+    {"name": "Analytics", "description": "Owner-scoped KPIs, completion rates, and overdue metrics."},
     {"name": "Students", "description": "Academic student records management."},
     {"name": "Profiles", "description": "One-to-one student profiles (bio, avatar)."},
 ]
@@ -241,12 +238,13 @@ def change_password(
 def create_student(
     request: Request,
     student: schemas.StudentCreate,
+    current_user: models.User = Depends(get_current_active_user),
     db: Session = Depends(get_db),
 ):
-    existing = crud.get_student_by_email(db, student.email)
+    existing = crud.get_student_by_email(db, student.email, owner_id=current_user.id)
     if existing:
         raise HTTPException(status_code=400, detail="Email already registered")
-    return crud.create_student(db, student)
+    return crud.create_student(db, student, owner_id=current_user.id)
 
 
 @app.get("/students", response_model=list[schemas.StudentResponse], tags=["Students"])
@@ -255,15 +253,21 @@ def list_students(
     request: Request,
     skip: int = Query(0, ge=0),
     limit: int = Query(100, ge=1, le=100),
+    current_user: models.User = Depends(get_current_active_user),
     db: Session = Depends(get_db),
 ):
-    return crud.get_students(db, skip=skip, limit=limit)
+    return crud.get_students(db, owner_id=current_user.id, skip=skip, limit=limit)
 
 
 @app.get("/students/{student_id}", response_model=schemas.StudentResponse, tags=["Students"])
 @limiter.limit("60/minute")
-def get_student(request: Request, student_id: int, db: Session = Depends(get_db)):
-    student = crud.get_student(db, student_id)
+def get_student(
+    request: Request,
+    student_id: int,
+    current_user: models.User = Depends(get_current_active_user),
+    db: Session = Depends(get_db),
+):
+    student = crud.get_student(db, student_id, owner_id=current_user.id)
     if not student:
         raise HTTPException(status_code=404, detail="Student not found")
     return student
@@ -275,9 +279,10 @@ def update_student(
     request: Request,
     student_id: int,
     student: schemas.StudentUpdate,
+    current_user: models.User = Depends(get_current_active_user),
     db: Session = Depends(get_db),
 ):
-    updated = crud.update_student(db, student_id, student)
+    updated = crud.update_student(db, student_id, student, owner_id=current_user.id)
     if not updated:
         raise HTTPException(status_code=404, detail="Student not found")
     return updated
@@ -285,8 +290,13 @@ def update_student(
 
 @app.delete("/students/{student_id}", status_code=status.HTTP_204_NO_CONTENT, tags=["Students"])
 @limiter.limit("30/minute")
-def delete_student(request: Request, student_id: int, db: Session = Depends(get_db)):
-    if not crud.delete_student(db, student_id):
+def delete_student(
+    request: Request,
+    student_id: int,
+    current_user: models.User = Depends(get_current_active_user),
+    db: Session = Depends(get_db),
+):
+    if not crud.delete_student(db, student_id, owner_id=current_user.id):
         raise HTTPException(status_code=404, detail="Student not found")
 
 
@@ -305,13 +315,17 @@ def create_profile(
     request: Request,
     student_id: int,
     profile: schemas.ProfileCreate,
+    current_user: models.User = Depends(get_current_active_user),
     db: Session = Depends(get_db),
 ):
-    result = crud.create_profile(db, student_id, profile)
+    student = crud.get_student(db, student_id, owner_id=current_user.id)
+    if student is None:
+        raise HTTPException(status_code=404, detail="Student not found")
+    result = crud.create_profile(db, student, profile)
     if result is None:
         raise HTTPException(
             status_code=400,
-            detail="Student not found or already has a profile",
+            detail="Student already has a profile",
         )
     return result
 
@@ -326,9 +340,10 @@ def update_profile(
     request: Request,
     student_id: int,
     profile: schemas.ProfileUpdate,
+    current_user: models.User = Depends(get_current_active_user),
     db: Session = Depends(get_db),
 ):
-    result = crud.update_profile(db, student_id, profile)
+    result = crud.update_profile(db, student_id, profile, owner_id=current_user.id)
     if result is None:
         raise HTTPException(status_code=404, detail="Student or profile not found")
     return result
@@ -348,11 +363,10 @@ def update_profile(
 def create_project(
     request: Request,
     project: schemas.ProjectCreate,
-    current_user: Optional[models.User] = Depends(get_optional_user),
+    current_user: models.User = Depends(get_current_active_user),
     db: Session = Depends(get_db),
 ):
-    owner_id = current_user.id if current_user else None
-    return crud.create_project(db, project, owner_id=owner_id)
+    return crud.create_project(db, project, owner_id=current_user.id)
 
 
 @app.get("/projects", response_model=list[schemas.ProjectResponse], tags=["Projects"])
@@ -362,9 +376,10 @@ def list_projects(
     skip: int = Query(0, ge=0),
     limit: int = Query(100, ge=1, le=100),
     search: Optional[str] = Query(None, description="Search by project name"),
+    current_user: models.User = Depends(get_current_active_user),
     db: Session = Depends(get_db),
 ):
-    return crud.get_projects(db, skip=skip, limit=limit, search=search)
+    return crud.get_projects(db, owner_id=current_user.id, skip=skip, limit=limit, search=search)
 
 
 @app.get(
@@ -378,11 +393,12 @@ def list_projects_paginated(
     page: int = Query(1, ge=1, description="Page number starting at 1"),
     size: int = Query(10, ge=1, le=100, description="Page size"),
     search: Optional[str] = Query(None, description="Search by project name"),
+    current_user: models.User = Depends(get_current_active_user),
     db: Session = Depends(get_db),
 ):
     skip = (page - 1) * size
-    items = crud.get_projects(db, skip=skip, limit=size, search=search)
-    total = crud.count_projects(db, search=search)
+    items = crud.get_projects(db, owner_id=current_user.id, skip=skip, limit=size, search=search)
+    total = crud.count_projects(db, owner_id=current_user.id, search=search)
     pages = ceil(total / size) if size > 0 else 0
     return schemas.PaginatedResponse(
         items=items,
@@ -395,8 +411,13 @@ def list_projects_paginated(
 
 @app.get("/projects/{project_id}", response_model=schemas.ProjectResponse, tags=["Projects"])
 @limiter.limit("60/minute")
-def get_project(request: Request, project_id: int, db: Session = Depends(get_db)):
-    project = crud.get_project(db, project_id)
+def get_project(
+    request: Request,
+    project_id: int,
+    current_user: models.User = Depends(get_current_active_user),
+    db: Session = Depends(get_db),
+):
+    project = crud.get_project(db, project_id, owner_id=current_user.id)
     if not project:
         raise HTTPException(status_code=404, detail="Project not found")
     return project
@@ -408,9 +429,10 @@ def update_project(
     request: Request,
     project_id: int,
     project: schemas.ProjectUpdate,
+    current_user: models.User = Depends(get_current_active_user),
     db: Session = Depends(get_db),
 ):
-    updated = crud.update_project(db, project_id, project)
+    updated = crud.update_project(db, project_id, project, owner_id=current_user.id)
     if not updated:
         raise HTTPException(status_code=404, detail="Project not found")
     return updated
@@ -418,8 +440,13 @@ def update_project(
 
 @app.delete("/projects/{project_id}", status_code=status.HTTP_204_NO_CONTENT, tags=["Projects"])
 @limiter.limit("30/minute")
-def delete_project(request: Request, project_id: int, db: Session = Depends(get_db)):
-    if not crud.delete_project(db, project_id):
+def delete_project(
+    request: Request,
+    project_id: int,
+    current_user: models.User = Depends(get_current_active_user),
+    db: Session = Depends(get_db),
+):
+    if not crud.delete_project(db, project_id, owner_id=current_user.id):
         raise HTTPException(status_code=404, detail="Project not found")
 
 
@@ -438,11 +465,12 @@ def create_task(
     request: Request,
     project_id: int,
     task: schemas.TaskCreate,
+    current_user: models.User = Depends(get_current_active_user),
     db: Session = Depends(get_db),
 ):
-    result = crud.create_task(db, project_id, task)
+    result = crud.create_task(db, project_id, task, owner_id=current_user.id)
     if result is None:
-        raise HTTPException(status_code=404, detail="Project not found")
+        raise HTTPException(status_code=404, detail="Project or Tag not found")
     return result
 
 
@@ -457,9 +485,12 @@ def list_tasks_by_project(
     project_id: int,
     skip: int = Query(0, ge=0),
     limit: int = Query(100, ge=1, le=100),
+    current_user: models.User = Depends(get_current_active_user),
     db: Session = Depends(get_db),
 ):
-    return crud.get_tasks_by_project(db, project_id, skip=skip, limit=limit)
+    if not crud.get_project(db, project_id, owner_id=current_user.id):
+        raise HTTPException(status_code=404, detail="Project not found")
+    return crud.get_tasks_by_project(db, project_id, owner_id=current_user.id, skip=skip, limit=limit)
 
 
 @app.get(
@@ -477,10 +508,11 @@ def list_my_tasks(
     current_user: models.User = Depends(get_current_active_user),
     db: Session = Depends(get_db),
 ):
-    """Retrieve tasks assigned to the currently authenticated user."""
+    """Retrieve tasks assigned to the current user within their projects."""
     skip = (page - 1) * size
     items, total = crud.filter_tasks(
         db,
+        owner_id=current_user.id,
         assignee_id=current_user.id,
         status=status,
         priority=priority,
@@ -513,12 +545,16 @@ def list_all_tasks(
     priority: Optional[models.TaskPriority] = Query(None, description="Filter by priority"),
     search: Optional[str] = Query(None, description="Search in title or description"),
     tag: Optional[str] = Query(None, description="Filter by tag name"),
+    current_user: models.User = Depends(get_current_active_user),
     db: Session = Depends(get_db),
 ):
-    """Global task query with multi-field filtering and paginated envelope."""
+    """List tasks in the current user's projects."""
+    if project_id is not None and not crud.get_project(db, project_id, owner_id=current_user.id):
+        raise HTTPException(status_code=404, detail="Project not found")
     skip = (page - 1) * size
     items, total = crud.filter_tasks(
         db,
+        owner_id=current_user.id,
         project_id=project_id,
         assignee_id=assignee_id,
         status=status,
@@ -540,8 +576,13 @@ def list_all_tasks(
 
 @app.get("/tasks/{task_id}", response_model=schemas.TaskResponse, tags=["Tasks"])
 @limiter.limit("60/minute")
-def get_task(request: Request, task_id: int, db: Session = Depends(get_db)):
-    task = crud.get_task(db, task_id)
+def get_task(
+    request: Request,
+    task_id: int,
+    current_user: models.User = Depends(get_current_active_user),
+    db: Session = Depends(get_db),
+):
+    task = crud.get_task(db, task_id, owner_id=current_user.id)
     if not task:
         raise HTTPException(status_code=404, detail="Task not found")
     return task
@@ -553,9 +594,10 @@ def update_task(
     request: Request,
     task_id: int,
     task: schemas.TaskUpdate,
+    current_user: models.User = Depends(get_current_active_user),
     db: Session = Depends(get_db),
 ):
-    updated = crud.update_task(db, task_id, task)
+    updated = crud.update_task(db, task_id, task, owner_id=current_user.id)
     if not updated:
         raise HTTPException(status_code=404, detail="Task not found")
     return updated
@@ -563,8 +605,13 @@ def update_task(
 
 @app.delete("/tasks/{task_id}", status_code=status.HTTP_204_NO_CONTENT, tags=["Tasks"])
 @limiter.limit("30/minute")
-def delete_task(request: Request, task_id: int, db: Session = Depends(get_db)):
-    if not crud.delete_task(db, task_id):
+def delete_task(
+    request: Request,
+    task_id: int,
+    current_user: models.User = Depends(get_current_active_user),
+    db: Session = Depends(get_db),
+):
+    if not crud.delete_task(db, task_id, owner_id=current_user.id):
         raise HTTPException(status_code=404, detail="Task not found")
 
 
@@ -583,7 +630,7 @@ def create_comment(
     request: Request,
     task_id: int,
     comment_in: schemas.TaskCommentCreate,
-    current_user: Optional[models.User] = Depends(get_optional_user),
+    current_user: models.User = Depends(get_current_active_user),
     db: Session = Depends(get_db),
 ):
     """Post a comment on a specific task."""
@@ -602,12 +649,13 @@ def create_comment(
 def list_comments(
     request: Request,
     task_id: int,
+    current_user: models.User = Depends(get_current_active_user),
     db: Session = Depends(get_db),
 ):
     """List all comments on a specific task."""
-    if not crud.get_task(db, task_id):
+    if not crud.get_task(db, task_id, owner_id=current_user.id):
         raise HTTPException(status_code=404, detail="Task not found")
-    return crud.get_task_comments(db, task_id)
+    return crud.get_task_comments(db, task_id, owner_id=current_user.id)
 
 
 @app.delete(
@@ -620,10 +668,11 @@ def delete_comment(
     request: Request,
     task_id: int,
     comment_id: int,
+    current_user: models.User = Depends(get_current_active_user),
     db: Session = Depends(get_db),
 ):
     """Delete a comment from a task."""
-    if not crud.delete_task_comment(db, comment_id):
+    if not crud.delete_task_comment(db, task_id, comment_id, owner_id=current_user.id):
         raise HTTPException(status_code=404, detail="Comment not found")
 
 
@@ -641,12 +690,13 @@ def delete_comment(
 def create_tag(
     request: Request,
     tag_in: schemas.TagCreate,
+    current_user: models.User = Depends(get_current_active_user),
     db: Session = Depends(get_db),
 ):
     """Create a new tag/label with a hex color code."""
-    if crud.get_tag_by_name(db, tag_in.name):
+    if crud.get_tag_by_name(db, tag_in.name, owner_id=current_user.id):
         raise HTTPException(status_code=400, detail="Tag already exists")
-    return crud.create_tag(db, tag_in)
+    return crud.create_tag(db, tag_in, owner_id=current_user.id)
 
 
 @app.get(
@@ -655,9 +705,13 @@ def create_tag(
     tags=["Tags"],
 )
 @limiter.limit("60/minute")
-def list_tags(request: Request, db: Session = Depends(get_db)):
-    """List all available tags."""
-    return crud.get_tags(db)
+def list_tags(
+    request: Request,
+    current_user: models.User = Depends(get_current_active_user),
+    db: Session = Depends(get_db),
+):
+    """List the current user's tags."""
+    return crud.get_tags(db, owner_id=current_user.id)
 
 
 @app.delete(
@@ -666,9 +720,14 @@ def list_tags(request: Request, db: Session = Depends(get_db)):
     tags=["Tags"],
 )
 @limiter.limit("30/minute")
-def delete_tag(request: Request, tag_id: int, db: Session = Depends(get_db)):
-    """Delete a tag globally."""
-    if not crud.delete_tag(db, tag_id):
+def delete_tag(
+    request: Request,
+    tag_id: int,
+    current_user: models.User = Depends(get_current_active_user),
+    db: Session = Depends(get_db),
+):
+    """Delete a tag owned by the current user."""
+    if not crud.delete_tag(db, tag_id, owner_id=current_user.id):
         raise HTTPException(status_code=404, detail="Tag not found")
 
 
@@ -682,10 +741,11 @@ def assign_tag_to_task(
     request: Request,
     task_id: int,
     tag_id: int,
+    current_user: models.User = Depends(get_current_active_user),
     db: Session = Depends(get_db),
 ):
     """Associate a tag with a task."""
-    result = crud.add_tag_to_task(db, task_id, tag_id)
+    result = crud.add_tag_to_task(db, task_id, tag_id, owner_id=current_user.id)
     if result is None:
         raise HTTPException(status_code=404, detail="Task or Tag not found")
     return result
@@ -701,10 +761,11 @@ def remove_tag_from_task(
     request: Request,
     task_id: int,
     tag_id: int,
+    current_user: models.User = Depends(get_current_active_user),
     db: Session = Depends(get_db),
 ):
     """Disassociate a tag from a task."""
-    result = crud.remove_tag_from_task(db, task_id, tag_id)
+    result = crud.remove_tag_from_task(db, task_id, tag_id, owner_id=current_user.id)
     if result is None:
         raise HTTPException(status_code=404, detail="Task or Tag not found")
     return result
@@ -720,9 +781,13 @@ def remove_tag_from_task(
     tags=["Analytics"],
 )
 @limiter.limit("60/minute")
-def get_analytics_overview(request: Request, db: Session = Depends(get_db)):
-    """Global system-wide task management analytics, KPIs and completion rates."""
-    return crud.get_analytics_overview(db)
+def get_analytics_overview(
+    request: Request,
+    current_user: models.User = Depends(get_current_active_user),
+    db: Session = Depends(get_db),
+):
+    """Task management analytics for the current user's projects."""
+    return crud.get_analytics_overview(db, owner_id=current_user.id)
 
 
 @app.get(
@@ -734,10 +799,11 @@ def get_analytics_overview(request: Request, db: Session = Depends(get_db)):
 def get_project_stats(
     request: Request,
     project_id: int,
+    current_user: models.User = Depends(get_current_active_user),
     db: Session = Depends(get_db),
 ):
     """Project-specific metrics, breakdown by status, and completion rate."""
-    stats = crud.get_project_stats(db, project_id)
+    stats = crud.get_project_stats(db, project_id, owner_id=current_user.id)
     if not stats:
         raise HTTPException(status_code=404, detail="Project not found")
     return stats
@@ -764,10 +830,11 @@ def spreadsheet_text(value: str | None) -> str:
 def export_project_tasks_csv(
     request: Request,
     project_id: int,
+    current_user: models.User = Depends(get_current_active_user),
     db: Session = Depends(get_db),
 ):
     """Generate and download a CSV file of all tasks in a project."""
-    project = crud.get_project(db, project_id)
+    project = crud.get_project(db, project_id, owner_id=current_user.id)
     if not project:
         raise HTTPException(status_code=404, detail="Project not found")
 

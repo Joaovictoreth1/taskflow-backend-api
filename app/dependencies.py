@@ -50,20 +50,3 @@ def get_current_active_user(
             status_code=status.HTTP_400_BAD_REQUEST, detail="Inactive user account"
         )
     return current_user
-
-
-def get_optional_user(
-    token: Optional[str] = Depends(oauth2_scheme),
-    db: Session = Depends(get_db),
-) -> Optional[models.User]:
-    """Retrieve authenticated user if token present, otherwise None without failing."""
-    if not token:
-        return None
-    payload = decode_access_token(token)
-    if payload is None:
-        return None
-    username = payload.get("sub")
-    if not username:
-        return None
-    return crud.get_user_by_username(db, username=username)
-

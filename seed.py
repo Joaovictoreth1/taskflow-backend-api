@@ -52,7 +52,11 @@ def seed():
         ]
         tag_map = {}
         for name, color in tags_data:
-            tag_map[name] = crud.create_tag(db, schemas.TagCreate(name=name, color=color))
+            owner = dev1 if name == "frontend" else admin
+            tag_map[name] = crud.create_tag(db, schemas.TagCreate(name=name, color=color), owner_id=owner.id)
+        mobile_feature = crud.create_tag(
+            db, schemas.TagCreate(name="feature", color="#10b981"), owner_id=dev1.id
+        )
 
         print("📁 Creating projects...")
         p1 = crud.create_project(db, schemas.ProjectCreate(
@@ -80,7 +84,7 @@ def seed():
             priority="urgent",
             assignee_id=dev1.id,
             tag_ids=[tag_map["backend"].id, tag_map["feature"].id],
-        ))
+        ), owner_id=admin.id)
 
         t2 = crud.create_task(db, p1.id, schemas.TaskCreate(
             title="Audit SQL N+1 queries in product listing endpoint",
@@ -90,7 +94,7 @@ def seed():
             due_date=now - timedelta(days=1),  # Overdue
             assignee_id=dev1.id,
             tag_ids=[tag_map["backend"].id, tag_map["bug"].id],
-        ))
+        ), owner_id=admin.id)
 
         t3 = crud.create_task(db, p2.id, schemas.TaskCreate(
             title="Implement biometric face-id authentication",
@@ -99,8 +103,8 @@ def seed():
             priority="medium",
             due_date=now + timedelta(days=5),
             assignee_id=dev2.id,
-            tag_ids=[tag_map["frontend"].id, tag_map["feature"].id],
-        ))
+            tag_ids=[tag_map["frontend"].id, mobile_feature.id],
+        ), owner_id=dev1.id)
 
         t4 = crud.create_task(db, p3.id, schemas.TaskCreate(
             title="Configure GitHub Actions CI/CD matrix pipeline",
@@ -109,24 +113,24 @@ def seed():
             priority="high",
             assignee_id=admin.id,
             tag_ids=[tag_map["devops"].id],
-        ))
+        ), owner_id=admin.id)
 
         print("💬 Adding collaboration comments...")
         crud.create_task_comment(db, t1.id, schemas.TaskCommentCreate(
             content="Validated with Stripe CLI test webhooks, latency under 45ms.",
-        ), user=dev1)
+        ), user=admin)
         crud.create_task_comment(db, t1.id, schemas.TaskCommentCreate(
             content="Great work! Approved for staging deployment.",
         ), user=admin)
         crud.create_task_comment(db, t2.id, schemas.TaskCommentCreate(
             content="Identified query bottleneck in category relationship, working on patch.",
-        ), user=dev1)
+        ), user=admin)
 
         print("\n✨ Database successfully seeded with demo data!")
         print(f"   - Users: admin, lucas_backend, mariana_design")
         print(f"   - Projects: 3")
         print(f"   - Tasks: 4 (with tags and assignees)")
-        print(f"   - Tags: 6")
+        print(f"   - Tags: 7")
         print(f"   - Comments: 3")
 
 

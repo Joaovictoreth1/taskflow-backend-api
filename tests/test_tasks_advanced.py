@@ -13,8 +13,12 @@ from app.main import app
 from tests.conftest import client
 
 
+pytestmark = pytest.mark.usefixtures("authenticate_owner")
+
+
 class TestTaskPriorityAndDueDate:
-    def setup_method(self):
+    @pytest.fixture(autouse=True)
+    def setup_project(self, authenticate_owner):
         resp = client.post("/projects", json={"name": "Sprint 1", "description": "Core features"})
         self.project_id = resp.json()["id"]
 
@@ -112,7 +116,8 @@ class TestTaskPriorityAndDueDate:
 
 
 class TestTaskFilteringAndPagination:
-    def setup_method(self):
+    @pytest.fixture(autouse=True)
+    def setup_projects(self, authenticate_owner):
         # Create Project A
         p_a = client.post("/projects", json={"name": "Frontend Web App"}).json()
         self.p_a_id = p_a["id"]

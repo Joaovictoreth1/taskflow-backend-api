@@ -2,7 +2,7 @@
 
 from datetime import datetime, timezone
 from sqlalchemy import (
-    Column, Integer, String, Text, ForeignKey, DateTime, Boolean, Table, Enum as SAEnum
+    Column, Integer, String, Text, ForeignKey, DateTime, Boolean, Table, UniqueConstraint, Enum as SAEnum
 )
 from sqlalchemy.orm import relationship
 import enum
@@ -50,10 +50,12 @@ class User(Base):
 
 class Student(Base):
     __tablename__ = "students"
+    __table_args__ = (UniqueConstraint("owner_id", "email", name="uq_students_owner_email"),)
 
     id = Column(Integer, primary_key=True, index=True)
     name = Column(String(120), nullable=False)
-    email = Column(String(255), unique=True, nullable=False, index=True)
+    email = Column(String(255), nullable=False)
+    owner_id = Column(Integer, ForeignKey("users.id", ondelete="SET NULL"), index=True)
     created_at = Column(DateTime, default=lambda: datetime.now(timezone.utc))
 
     profile = relationship(
@@ -114,12 +116,14 @@ task_tags = Table(
 
 class Tag(Base):
     __tablename__ = "tags"
+    __table_args__ = (UniqueConstraint("owner_id", "name", name="uq_tags_owner_name"),)
 
     id = Column(Integer, primary_key=True, index=True)
-    name = Column(String(50), unique=True, nullable=False, index=True)
+    name = Column(String(50), nullable=False)
+    owner_id = Column(Integer, ForeignKey("users.id", ondelete="SET NULL"), index=True)
     color = Column(String(7), default="#0ea5e9", nullable=False)
 
-    tasks = relationship("Task", secondary=task_tags, back_populates="tags")
+    tasks = relationship("Task", secondary=task_tags, back_populates="linked_tags")
 
     def __repr__(self) -> str:
         return f"<Tag(id={self.id}, name='{self.name}', color='{self.color}')>"
@@ -154,10 +158,15 @@ class Task(Base):
 
     project = relationship("Project", back_populates="tasks")
     assignee = relationship("User", foreign_keys=[assignee_id])
-    tags = relationship("Tag", secondary=task_tags, back_populates="tasks")
+    linked_tags = relationship("Tag", secondary=task_tags, back_populates="tasks")
     comments = relationship(
         "TaskComment", back_populates="task", cascade="all, delete-orphan"
     )
+
+    @property
+    def tags(self) -> list[Tag]:
+        owner_id = self.project.owner_id
+        return [tag for tag in self.linked_tags if owner_id is not None and tag.owner_id == owner_id]
 
     def __repr__(self) -> str:
         return (

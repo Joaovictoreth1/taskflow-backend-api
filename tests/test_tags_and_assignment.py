@@ -1,6 +1,13 @@
 """Integration tests for Task Assignment, Tags (Many-to-Many), and /tasks/my-tasks."""
 
+import pytest
+from fastapi.testclient import TestClient
+
+from app.main import app
 from tests.conftest import client
+
+
+pytestmark = pytest.mark.usefixtures("authenticate_owner")
 
 
 def _create_user_and_login(username="dev_member", email="dev@domain.com", password="Password123"):
@@ -160,18 +167,18 @@ class TestTaskAssignment:
 
     def test_list_my_tasks_authenticated(self):
         token, user_id = _create_user_and_login("my_tasks_user", "mytasks@domain.com")
-        p = client.post("/projects", json={"name": "My Work Project"}).json()
+        headers = {"Authorization": f"Bearer {token}"}
+        p = client.post("/projects", json={"name": "My Work Project"}, headers=headers).json()
 
         # Task 1 assigned to this user
         client.post(f"/projects/{p['id']}/tasks", json={
             "title": "My Task 1",
             "assignee_id": user_id,
             "status": "in_progress",
-        })
+        }, headers=headers)
         # Task 2 assigned to someone else or unassigned
-        client.post(f"/projects/{p['id']}/tasks", json={"title": "Someone Else Task"})
+        client.post(f"/projects/{p['id']}/tasks", json={"title": "Someone Else Task"}, headers=headers)
 
-        headers = {"Authorization": f"Bearer {token}"}
         resp = client.get("/tasks/my-tasks", headers=headers)
         assert resp.status_code == 200
         data = resp.json()
@@ -184,7 +191,8 @@ class TestTaskAssignment:
         assert invalid.json()["detail"][0]["loc"] == ["query", "status"]
 
     def test_list_my_tasks_unauthorized(self):
-        resp = client.get("/tasks/my-tasks")
+        with TestClient(app) as guest:
+            resp = guest.get("/tasks/my-tasks")
         assert resp.status_code == 401
 
     def test_filter_tasks_by_assignee_id(self):

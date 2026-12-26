@@ -13,6 +13,8 @@ os.environ["SECRET_KEY"] = token_urlsafe(32)
 
 from app.database import Base, get_db
 from app.main import app
+from app import crud, schemas
+from app.security import create_access_token
 
 # Shared test database
 TEST_DB_URL = "sqlite:///:memory:"
@@ -51,3 +53,17 @@ def setup_database():
 
 
 client = TestClient(app)
+
+
+@pytest.fixture
+def authenticate_owner(setup_database):
+    with TestingSessionLocal() as db:
+        owner = crud.create_user(db, schemas.UserCreate(
+            username="fixture_owner", email="fixture@example.com", password=token_urlsafe(16),
+        ))
+        token = create_access_token({"sub": owner.username})
+    client.headers["Authorization"] = f"Bearer {token}"
+    try:
+        yield
+    finally:
+        del client.headers["Authorization"]

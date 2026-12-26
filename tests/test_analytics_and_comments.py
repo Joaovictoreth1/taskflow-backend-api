@@ -3,6 +3,10 @@
 import csv
 import io
 from datetime import datetime, timezone, timedelta
+import pytest
+from fastapi.testclient import TestClient
+
+from app.main import app
 from tests.conftest import client
 
 
@@ -28,6 +32,7 @@ def _create_user_and_login(username="ana_dev", email="ana@example.com", password
 # ══════════════════════════════════════════════════════════════════════════════
 
 class TestAnalytics:
+    pytestmark = pytest.mark.usefixtures("authenticate_owner")
 
     def test_analytics_overview_empty(self):
         resp = client.get("/analytics/overview")
@@ -189,31 +194,30 @@ class TestUserManagement:
 # ══════════════════════════════════════════════════════════════════════════════
 
 class TestTaskComments:
+    pytestmark = pytest.mark.usefixtures("authenticate_owner")
 
-    def test_create_comment_anonymous(self):
+    def test_create_comment_requires_authentication(self):
         p = client.post("/projects", json={"name": "Comments Project"}).json()
         t = client.post(f"/projects/{p['id']}/tasks", json={"title": "Discuss Me"}).json()
 
-        resp = client.post(
-            f"/tasks/{t['id']}/comments",
-            json={"content": "Here is an anonymous observation."},
-        )
-        assert resp.status_code == 201
-        data = resp.json()
-        assert data["task_id"] == t["id"]
-        assert data["content"] == "Here is an anonymous observation."
-        assert data["author_name"] == "Anonymous"
-        assert "id" in data
+        with TestClient(app) as guest:
+            resp = guest.post(
+                f"/tasks/{t['id']}/comments",
+                json={"content": "Here is an anonymous observation."},
+            )
+        assert resp.status_code == 401
+        assert client.get(f"/tasks/{t['id']}/comments").json() == []
 
     def test_create_comment_authenticated(self):
         token, user = _create_user_and_login("commenter", "commenter@domain.com")
-        p = client.post("/projects", json={"name": "Auth Comments Project"}).json()
-        t = client.post(f"/projects/{p['id']}/tasks", json={"title": "Auth Task"}).json()
+        headers = {"Authorization": f"Bearer {token}"}
+        p = client.post("/projects", json={"name": "Auth Comments Project"}, headers=headers).json()
+        t = client.post(f"/projects/{p['id']}/tasks", json={"title": "Auth Task"}, headers=headers).json()
 
         resp = client.post(
             f"/tasks/{t['id']}/comments",
             json={"content": "Fixing this in branch feat/comments."},
-            headers={"Authorization": f"Bearer {token}"},
+            headers=headers,
         )
         assert resp.status_code == 201
         data = resp.json()
@@ -262,6 +266,7 @@ class TestTaskComments:
 # ══════════════════════════════════════════════════════════════════════════════
 
 class TestProjectExport:
+    pytestmark = pytest.mark.usefixtures("authenticate_owner")
 
     def test_export_project_tasks_csv_success(self):
         p = client.post("/projects", json={"name": "Export Project", "description": "Desc"}).json()
