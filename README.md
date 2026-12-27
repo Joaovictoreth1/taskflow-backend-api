@@ -144,6 +144,10 @@ A API e a documentação continuam em `/` e `/docs`.
 - O prazo escolhido vale até o fim da data em UTC. O CSV exporta a página
   atual, não todos os resultados.
 
+Para exportar todas as tarefas de um projeto, use a rota autenticada
+`GET /projects/{id}/export/csv` da API. Diferentemente do botão do painel,
+essa rota não usa os filtros ou a paginação da interface.
+
 Se a API estiver indisponível, o painel mostra **Demonstração offline** e usa
 dados de exemplo, separados dos dados reais. As alterações da demo ficam no
 navegador, nunca são sincronizadas e não exigem credenciais. **Reconectar API**
