@@ -43,6 +43,12 @@ test('a project, both pagination states, filters and view round trip', () => {
   assert.equal(writeNavigation(state).includes(state.project.name), false);
 });
 
+test('switching to the board serializes the view without redundant default parameters', () => {
+  const query = writeNavigation({ ...readNavigation(''), view: 'board' });
+  assert.deepEqual([...new URLSearchParams(query)], [['view', 'board']]);
+  assert.equal(readNavigation(query).view, 'board');
+});
+
 test('malformed links reject negative pages, enum pollution and overlong searches', () => {
   const read = readNavigation(new URLSearchParams({
     project: '-4',
