@@ -193,6 +193,11 @@ test('board preserves page order within its three lanes', () => {
   });
 });
 
+test('CSV preserves the full export header even with no tasks', () => {
+  assert.equal(tasksCsv([]),
+    '\uFEFF"ID","Projeto","Título","Descrição","Status","Prioridade","Prazo","Responsável"\r\n');
+});
+
 test('CSV quotes delimiters and neutralizes cells that could become formulas', () => {
   const data = tasksCsv([{ ...fixture, title: ' =1+1', description: 'uma, "outra"\nlinha', assignee_id: null }]);
   assert.ok(data.startsWith('\uFEFF"ID","Projeto"'));
