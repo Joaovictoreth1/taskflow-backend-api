@@ -209,7 +209,7 @@ Projetos, tarefas, comentários, etiquetas, alunos, perfis, relatórios e export
 - `GET /auth/me` — Retrieve current authenticated user profile
 
 ### Projects & Pagination
-- `POST /projects` — Create project (associates with authenticated user if token present)
+- `POST /projects` — Create a project owned by the authenticated user (Bearer token required).
 - `GET /projects` — List projects (with search query `?search=keyword`)
 - `GET /projects/paginated` — Paginated envelope (`?page=1&size=10`)
 - `GET /projects/{id}` — Get project details including associated tasks
