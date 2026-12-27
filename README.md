@@ -183,6 +183,9 @@ docker compose up -d --build
 
 The API will be available at `http://localhost:8000` with PostgreSQL connected on port `5433`.
 
+Use `GET /health` as a process liveness check. It does not query PostgreSQL
+and should not be used alone to confirm database readiness.
+
 ---
 
 ## 🧪 Automated Testing
