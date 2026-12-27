@@ -198,6 +198,15 @@ class TestProjects:
         assert response.status_code == 200
         assert len(response.json()) == 2
 
+    def test_paginated_projects_returns_an_empty_page_with_the_filtered_total(self):
+        assert self._create_project("Portfolio website").status_code == 201
+        assert self._create_project("Inventory").status_code == 201
+
+        response = client.get("/projects/paginated", params={"page": 2, "size": 1, "search": "Portfolio"})
+
+        assert response.status_code == 200
+        assert response.json() == {"items": [], "total": 1, "page": 2, "size": 1, "pages": 1}
+
     def test_get_project(self):
         create_resp = self._create_project()
         project_id = create_resp.json()["id"]
