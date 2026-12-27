@@ -25,6 +25,15 @@ test('repeated cancellation does not poison the next request', () => {
   assert.equal(next.signal.aborted, false);
 });
 
+test('aborting a request synchronously prevents it from publishing results', () => {
+  const jobs = createLatest();
+  const pending = jobs.begin();
+  const observed = [];
+  pending.signal.addEventListener('abort', () => observed.push(pending.current()));
+  jobs.begin();
+  assert.deepEqual(observed, [false]);
+});
+
 test('canceling a provider transition invalidates outstanding requests', () => {
   const jobs = createLatest();
   const waiting = jobs.begin();
