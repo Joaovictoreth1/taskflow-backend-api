@@ -8,6 +8,12 @@ function task(id, due_date, status = 'todo') {
   return { id, title: 'Tarefa ' + id, status, due_date };
 }
 
+test('an empty schedule returns every bucket in display order without phantom days', () => {
+  const buckets = taskSchedule([], now);
+  assert.deepEqual(buckets.map(({ key }) => key), ['past', 'today', 'week', 'later', 'none']);
+  assert.ok(buckets.every(({ total, days }) => total === 0 && days.length === 0));
+});
+
 test('classifies whole UTC days across the December–January boundary', () => {
   const today = utcDay(now);
   const checks = [
