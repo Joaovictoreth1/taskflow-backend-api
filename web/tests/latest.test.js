@@ -13,6 +13,18 @@ test('only the newest request may update its results', () => {
   assert.equal(newer.signal.aborted, false);
 });
 
+test('repeated cancellation does not poison the next request', () => {
+  const jobs = createLatest();
+  jobs.cancel();
+  const previous = jobs.begin();
+  jobs.cancel();
+  jobs.cancel();
+  const next = jobs.begin();
+  assert.equal(previous.current(), false);
+  assert.equal(next.current(), true);
+  assert.equal(next.signal.aborted, false);
+});
+
 test('canceling a provider transition invalidates outstanding requests', () => {
   const jobs = createLatest();
   const waiting = jobs.begin();
