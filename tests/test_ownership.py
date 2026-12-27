@@ -93,3 +93,7 @@ def test_non_owner_cannot_access_resources_or_mutate_relationships():
         assert alice.get(f"{alice_task_path}/comments").json()[0]["content"] == "Alice comment"
         assert alice.get(student_path).json()["profile"]["bio"] == "Alice profile"
         assert "Alice task" in alice.get(f"{project_path}/export/csv").text
+        bob_csv = bob.get(f"/projects/{bob_project}/export/csv")
+        assert bob_csv.status_code == 200
+        assert "Bob task" in bob_csv.text
+        assert "Alice task" not in bob_csv.text
